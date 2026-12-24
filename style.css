@@ -1,0 +1,163 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Vazirmatn', sans-serif;
+    background: #090909;
+    color: #fff;
+    min-height: 100vh;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 8%;
+    border-bottom: 1px solid #292319;
+}
+
+.logo {
+    color: #d6ad55;
+    font-size: 28px;
+    font-weight: 800;
+}
+
+.tagline {
+    color: #999;
+    font-size: 13px;
+}
+
+.container {
+    width: 90%;
+    max-width: 760px;
+    margin: 65px auto;
+}
+
+.hero {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.eyebrow {
+    color: #d6ad55;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.hero h1 {
+    font-size: 32px;
+    margin: 18px 0;
+    color: #f3d48b;
+}
+
+.hero p {
+    color: #aaa;
+    font-size: 14px;
+    line-height: 2;
+}
+
+.generator {
+    background: #141414;
+    border: 1px solid #40331c;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 15px 50px #0008;
+}
+
+label {
+    display: block;
+    margin: 20px 0 10px;
+    color: #e2bd70;
+    font-size: 14px;
+}
+
+textarea, select {
+    width: 100%;
+    background: #202020;
+    border: 1px solid #383838;
+    border-radius: 10px;
+    padding: 15px;
+    color: white;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+textarea:focus, select:focus {
+    border-color: #c99d45;
+}
+
+button {
+    width: 100%;
+    margin-top: 28px;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f3d48b, #b8872e);
+    color: #17110a;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px #c99d4544;
+}
+
+.preview {
+    margin-top: 25px;
+    min-height: 220px;
+    border: 1px dashed #66502b;
+    border-radius: 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #999;
+    text-align: center;
+    padding: 20px;
+    overflow: hidden;
+}
+
+.preview img {
+    max-width: 100%;
+    border-radius: 10px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #777;
+    font-size: 12px;
+}
+
+@media(max-width: 600px) {
+    .header {
+        padding: 18px 5%;
+    }
+
+    .hero h1 {
+        font-size: 24px;
+    }
+
+    .generator {
+        padding: 20px;
+    }
+
+    .container {
+        margin: 40px auto;
+    }
+}

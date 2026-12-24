@@ -1,0 +1,61 @@
+```html
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>زرنگار | هوش مصنوعی ساخت تصویر</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="logo">✦ زرنگار</div>
+        <span class="tagline">هنر، با قدرت هوش مصنوعی</span>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <span class="eyebrow">✦ AI IMAGE GENERATOR</span>
+            <h1>تصویر رؤیایی خودت رو بساز</h1>
+            <p>ایده‌ات رو بنویس و اجازه بده هوش مصنوعی بهش جان بده.</p>
+        </section>
+
+        <section class="generator">
+            <label for="prompt">توصیف تصویر</label>
+            <textarea id="prompt" placeholder="مثلاً: یک شیر باشکوه با تاج طلایی در قصری مجلل..."></textarea>
+
+            <label for="style">سبک تصویر</label>
+            <select id="style">
+                <option value="realistic">واقع‌گرایانه</option>
+                <option value="3d">سه‌بعدی</option>
+                <option value="cartoon">کارتونی</option>
+                <option value="fantasy">فانتزی</option>
+                <option value="anime">انیمه</option>
+                <option value="advertising">تبلیغاتی</option>
+            </select>
+
+            <label for="size">اندازه تصویر</label>
+            <select id="size">
+                <option value="square">مربعی (۱:۱)</option>
+                <option value="portrait">عمودی (۴:۵)</option>
+                <option value="landscape">افقی (۱۶:۹)</option>
+                <option value="story">استوری (۹:۱۶)</option>
+            </select>
+
+            <button id="generateBtn">✦ ساخت تصویر</button>
+
+            <div class="preview" id="preview">
+                <span>تصویر ساخته‌شده اینجا نمایش داده می‌شود</span>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        ساخته‌شده با عشق در زرنگار ✦
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
+```
