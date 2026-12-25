@@ -24,17 +24,37 @@ const sizes = {
 
 let currentImage = "";
 
-downloadBtn.addEventListener("click", () => {
-  if (!currentImage) return;
+// دانلود تصویر
+downloadBtn.addEventListener("click", async () => {
+  if (!currentImage) {
+    alert("تصویری برای دانلود وجود ندارد.");
+    return;
+  }
 
-  const link = document.createElement("a");
-  link.href = currentImage;
-  link.download = "zarnegar-image.jpg";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  try {
+    const response = await fetch(currentImage);
+    const blob = await response.blob();
+
+    const imageURL = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = imageURL;
+    link.download = "zarnegar-image.jpg";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => {
+      URL.revokeObjectURL(imageURL);
+    }, 1000);
+
+  } catch (error) {
+    alert("دانلود تصویر ناموفق بود: " + error.message);
+  }
 });
 
+// ساخت تصویر
 generateBtn.addEventListener("click", async () => {
   const prompt = promptInput.value.trim();
 
@@ -69,7 +89,9 @@ generateBtn.addEventListener("click", async () => {
     const data = await response.json();
 
     if (!response.ok || data.status !== "success" || !data.image) {
-      throw new Error(data.details || data.message || "ساخت تصویر ناموفق بود.");
+      throw new Error(
+        data.details || data.message || "ساخت تصویر ناموفق بود."
+      );
     }
 
     currentImage = data.image;
@@ -83,11 +105,13 @@ generateBtn.addEventListener("click", async () => {
     image.style.borderRadius = "12px";
 
     preview.appendChild(image);
+
     downloadBtn.hidden = false;
 
   } catch (error) {
     currentImage = "";
     preview.textContent = "خطا در ساخت تصویر: " + error.message;
+
   } finally {
     generateBtn.disabled = false;
     generateBtn.textContent = "✦ ساخت تصویر";
