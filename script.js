@@ -25,47 +25,18 @@ const sizes = {
 let currentImage = "";
 
 // دانلود تصویر از طریق SDK ایتا
-downloadBtn.addEventListener("click", async () => {
-  if (!currentImage) return;
+downloadBtn.addEventListener("click", () => {
+  const eitaa = window.Eitaa?.WebApp;
 
-  try {
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
-
-    const response = await fetch(
-      "https://snowy-lab-0796.gyf10320.workers.dev/api/download",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ image: currentImage })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || data.status !== "success" || !data.url) {
-      throw new Error(data.error || "ساخت لینک دانلود ناموفق بود");
-    }
-
-    const eitaa = window.Eitaa?.WebApp;
-
-    if (!eitaa || typeof eitaa.downloadFile !== "function") {
-      throw new Error("قابلیت دانلود ایتا در دسترس نیست");
-    }
-
-    eitaa.downloadFile({
-      url: data.url,
-      file_name: "zarnegar-image.jpg"
-    });
-
-  } catch (error) {
-    preview.textContent = "خطا در دانلود: " + error.message;
-  } finally {
-    downloadBtn.disabled = false;
-    downloadBtn.textContent = "↓ دانلود تصویر";
+  if (!eitaa || typeof eitaa.downloadFile !== "function") {
+    preview.textContent = "SDK ایتا شناسایی نشد";
+    return;
   }
+
+  eitaa.downloadFile({
+    url: "https://pngimg.com/d/Eitaa_PNG12.png",
+    file_name: "Eitaa-logo.png"
+  });
 });
 
 // ساخت تصویر
