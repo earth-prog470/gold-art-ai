@@ -27,10 +27,7 @@ let currentImage = "";
 // دانلود تصویر
 
 downloadBtn.addEventListener("click", () => {
-  if (!currentImage) {
-    alert("تصویری برای دانلود وجود ندارد.");
-    return;
-  }
+  
 
   const downloadUrl =
     "https://snowy-lab-0796.gyf10320.workers.dev/api/download?image=" +
