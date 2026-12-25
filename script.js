@@ -4,6 +4,7 @@ const promptInput = document.getElementById("prompt");
 const styleSelect = document.getElementById("style");
 const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
+const downloadBtn = document.getElementById("downloadBtn");
 
 const styles = {
   realistic: "photorealistic, realistic details",
@@ -21,6 +22,19 @@ const sizes = {
   story: "vertical story composition, 9:16"
 };
 
+let currentImage = "";
+
+downloadBtn.addEventListener("click", () => {
+  if (!currentImage) return;
+
+  const link = document.createElement("a");
+  link.href = currentImage;
+  link.download = "zarnegar-image.jpg";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+});
+
 generateBtn.addEventListener("click", async () => {
   const prompt = promptInput.value.trim();
 
@@ -33,6 +47,8 @@ generateBtn.addEventListener("click", async () => {
 
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
+  downloadBtn.hidden = true;
+  currentImage = "";
 
   preview.innerHTML = "<span>لطفاً منتظر بمانید...</span>";
 
@@ -52,21 +68,25 @@ generateBtn.addEventListener("click", async () => {
 
     const data = await response.json();
 
-    if (!response.ok || data.status !== "success") {
-      throw new Error(data.message || "ساخت تصویر ناموفق بود.");
+    if (!response.ok || data.status !== "success" || !data.image) {
+      throw new Error(data.details || data.message || "ساخت تصویر ناموفق بود.");
     }
+
+    currentImage = data.image;
 
     preview.innerHTML = "";
 
     const image = document.createElement("img");
-    image.src = data.image;
+    image.src = currentImage;
     image.alt = "تصویر ساخته‌شده با زرنگار";
     image.style.width = "100%";
     image.style.borderRadius = "12px";
 
     preview.appendChild(image);
+    downloadBtn.hidden = false;
 
   } catch (error) {
+    currentImage = "";
     preview.textContent = "خطا در ساخت تصویر: " + error.message;
   } finally {
     generateBtn.disabled = false;
