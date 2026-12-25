@@ -25,34 +25,26 @@ const sizes = {
 let currentImage = "";
 
 // دانلود تصویر
-downloadBtn.addEventListener("click", async () => {
+
+downloadBtn.addEventListener("click", () => {
   if (!currentImage) {
     alert("تصویری برای دانلود وجود ندارد.");
     return;
   }
 
-  try {
-    const response = await fetch(currentImage);
-    const blob = await response.blob();
+  const downloadUrl =
+    "https://snowy-lab-0796.gyf10320.workers.dev/api/download?image=" +
+    encodeURIComponent(currentImage);
 
-    const imageURL = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = "zarnegar-image.jpg";
 
-    const link = document.createElement("a");
-    link.href = imageURL;
-    link.download = "zarnegar-image.jpg";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => {
-      URL.revokeObjectURL(imageURL);
-    }, 1000);
-
-  } catch (error) {
-    alert("دانلود تصویر ناموفق بود: " + error.message);
-  }
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 });
+
 
 // ساخت تصویر
 generateBtn.addEventListener("click", async () => {
