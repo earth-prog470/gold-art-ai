@@ -48,7 +48,9 @@ downloadBtn.addEventListener("click", () => {
 
 // ساخت تصویر
 generateBtn.addEventListener("click", async () => {
-    alert("دکمه دانلود کلیک شد");
+   downloadBtn.onclick = function () {
+  alert("تست کلیک دانلود");
+};
   const prompt = promptInput.value.trim();
 
   if (!prompt) {
