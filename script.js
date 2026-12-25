@@ -5,58 +5,71 @@ const styleSelect = document.getElementById("style");
 const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
 
-generateBtn.addEventListener("click", function () {
-    const prompt = promptInput.value.trim();
+const styles = {
+  realistic: "photorealistic, realistic details",
+  "3d": "high quality 3D render",
+  cartoon: "cartoon illustration",
+  fantasy: "magical fantasy art",
+  anime: "anime art style",
+  advertising: "professional advertising photography"
+};
 
-    if (!prompt) {
-        alert("لطفاً اول توضیح تصویر رو بنویس!");
-        promptInput.focus();
-        return;
+const sizes = {
+  square: "square composition, 1:1",
+  portrait: "portrait composition, 4:5",
+  landscape: "wide landscape composition, 16:9",
+  story: "vertical story composition, 9:16"
+};
+
+generateBtn.addEventListener("click", async () => {
+  const prompt = promptInput.value.trim();
+
+  if (!prompt) {
+    alert("لطفاً توضیح تصویر را وارد کن.");
+    return;
+  }
+
+  const finalPrompt = `${prompt}, ${styles[styleSelect.value]}, ${sizes[sizeSelect.value]}`;
+
+  generateBtn.disabled = true;
+  generateBtn.textContent = "در حال ساخت تصویر...";
+
+  preview.innerHTML = "<span>لطفاً منتظر بمانید...</span>";
+
+  try {
+    const response = await fetch(
+      "https://snowy-lab-0796.gyf10320.workers.dev/api/generate",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          prompt: finalPrompt
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || data.status !== "success") {
+      throw new Error(data.message || "ساخت تصویر ناموفق بود.");
     }
 
-    const styles = {
-        realistic: "واقع‌گرایانه",
-        "3d": "سه‌بعدی",
-        cartoon: "کارتونی",
-        fantasy: "فانتزی",
-        anime: "انیمه",
-        advertising: "تبلیغاتی"
-    };
+    preview.innerHTML = "";
 
-    const sizes = {
-        square: "مربعی ۱:۱",
-        portrait: "عمودی ۴:۵",
-        landscape: "افقی ۱۶:۹",
-        story: "استوری ۹:۱۶"
-    };
+    const image = document.createElement("img");
+    image.src = data.image;
+    image.alt = "تصویر ساخته‌شده با زرنگار";
+    image.style.width = "100%";
+    image.style.borderRadius = "12px";
 
-    preview.innerHTML = `
-        <div>
-            <h3 style="color:#e2bd70;margin-bottom:15px">
-                ✦ درخواست تصویر شما آماده است
-            </h3>
-            <p>توضیح: ${escapeHTML(prompt)}</p>
-            <p style="margin-top:10px">
-                سبک: ${styles[styleSelect.value]}
-            </p>
-            <p style="margin-top:10px">
-                اندازه: ${sizes[sizeSelect.value]}
-            </p>
-            <p style="margin-top:20px;color:#999">
-                موتور تولید تصویر هوش مصنوعی هنوز متصل نشده است.
-            </p>
-        </div>
-    `;
+    preview.appendChild(image);
+
+  } catch (error) {
+    preview.textContent = "خطا در ساخت تصویر: " + error.message;
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = "✦ ساخت تصویر";
+  }
 });
-
-function escapeHTML(text) {
-    return text.replace(/[&<>"']/g, function (char) {
-        return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        }[char];
-    });
-}
