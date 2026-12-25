@@ -98,3 +98,4 @@ generateBtn.addEventListener("click", async () => {
     generateBtn.textContent = "✦ ساخت تصویر";
   }
 });
+console.log("Eitaa SDK:", window.Eitaa?.WebApp);
