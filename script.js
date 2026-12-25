@@ -123,6 +123,3 @@ generateBtn.addEventListener("click", async () => {
 });
 
 console.log("Eitaa SDK:", window.Eitaa?.WebApp);
-preview.textContent = window.Eitaa?.WebApp
-  ? "SDK ایتا شناسایی شد"
-  : "SDK ایتا شناسایی نشد";
