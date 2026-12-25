@@ -24,28 +24,51 @@ const sizes = {
 
 let currentImage = "";
 
+// دانلود تصویر از طریق SDK ایتا
 downloadBtn.addEventListener("click", async () => {
   if (!currentImage) return;
 
   try {
-    const response = await fetch(currentImage);
-    const blob = await response.blob();
-    const imageURL = URL.createObjectURL(blob);
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
 
-    const link = document.createElement("a");
-    link.href = imageURL;
-    link.download = "zarnegar-image.jpg";
+    const response = await fetch(
+      "https://snowy-lab-0796.gyf10320.workers.dev/api/download",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ image: currentImage })
+      }
+    );
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const data = await response.json();
 
-    setTimeout(() => URL.revokeObjectURL(imageURL), 1000);
+    if (!response.ok || data.status !== "success" || !data.url) {
+      throw new Error(data.error || "ساخت لینک دانلود ناموفق بود");
+    }
+
+    const eitaa = window.Eitaa?.WebApp;
+
+    if (!eitaa || typeof eitaa.downloadFile !== "function") {
+      throw new Error("قابلیت دانلود ایتا در دسترس نیست");
+    }
+
+    eitaa.downloadFile({
+      url: data.url,
+      file_name: "zarnegar-image.jpg"
+    });
+
   } catch (error) {
-    preview.textContent = "دانلود ناموفق بود: " + error.message;
+    preview.textContent = "خطا در دانلود: " + error.message;
+  } finally {
+    downloadBtn.disabled = false;
+    downloadBtn.textContent = "↓ دانلود تصویر";
   }
 });
 
+// ساخت تصویر
 generateBtn.addEventListener("click", async () => {
   const prompt = promptInput.value.trim();
 
@@ -98,4 +121,5 @@ generateBtn.addEventListener("click", async () => {
     generateBtn.textContent = "✦ ساخت تصویر";
   }
 });
+
 console.log("Eitaa SDK:", window.Eitaa?.WebApp);
