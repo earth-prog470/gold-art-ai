@@ -87,7 +87,7 @@ downloadBtn.addEventListener("click", async () => {
         throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
       }
 
-      showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
+      showDownloadButtonStatus("دانلود شد");
       eitaa.downloadFile(
         {
           url: data.url,
@@ -95,24 +95,40 @@ downloadBtn.addEventListener("click", async () => {
         },
         isDownloading => {
           showDownloadButtonStatus(
-            isDownloading ? "دانلود در ایتا شروع شد." : "درخواست دانلود لغو شد."
+            isDownloading ? "دانلود شد" : "دانلود لغو شد"
           );
         }
       );
       return;
     }
 
+    const link = document.createElement("a");
+    link.download = "zarnegar-image.jpg";
+
+    if (
+      currentImage.startsWith("data:image/") ||
+      currentImage.startsWith("blob:")
+    ) {
+      link.href = currentImage;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showDownloadButtonStatus("دانلود شد");
+      return;
+    }
+
     const imageResponse = await fetch(currentImage);
+    if (!imageResponse.ok) {
+      throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
+    }
     const imageBlob = await imageResponse.blob();
     const objectUrl = URL.createObjectURL(imageBlob);
-    const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = "zarnegar-image.jpg";
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    showDownloadButtonStatus("دانلود تصویر آغاز شد.");
+    showDownloadButtonStatus("دانلود شد");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     showDownloadButtonStatus(`خطا در دانلود: ${message}`, message);
