@@ -26,8 +26,45 @@ const sizes = {
 };
 
 let currentImage = "";
+let currentDownloadUrl = "";
+let downloadPreparationId = 0;
 let downloadButtonResetTimeout;
 let downloadFallbackTimeout;
+
+function supportsEitaaDownload(eitaa) {
+  const [major, minor = 0] = String(eitaa.version || "")
+    .split(".")
+    .map(Number);
+
+  return (
+    typeof eitaa.downloadFile === "function" &&
+    Number.isFinite(major) &&
+    Number.isFinite(minor) &&
+    (major > 1 || (major === 1 && minor >= 4))
+  );
+}
+
+async function prepareEitaaDownloadUrl(image) {
+  const response = await fetch(`${WORKER_URL}/api/download`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image })
+  });
+  const data = await response.json();
+
+  if (!response.ok || data.status !== "success" || !data.url) {
+    throw new Error(
+      data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
+    );
+  }
+
+  const downloadUrl = new URL(data.url);
+  if (downloadUrl.protocol !== "https:") {
+    throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
+  }
+
+  return downloadUrl.href;
+}
 
 function resetDownloadButton() {
   clearTimeout(downloadButtonResetTimeout);
@@ -62,38 +99,39 @@ downloadBtn.addEventListener("click", async () => {
     const eitaa = window.Eitaa?.WebApp;
 
     if (eitaa?.platform && eitaa.platform !== "unknown") {
-      const [major, minor = 0] = String(eitaa.version || "")
-        .split(".")
-        .map(Number);
-
-      if (
-        typeof eitaa.downloadFile !== "function" ||
-        !Number.isFinite(major) ||
-        !Number.isFinite(minor) ||
-        major < 1 ||
-        (major === 1 && minor < 4)
-      ) {
+      if (!supportsEitaaDownload(eitaa)) {
         throw new Error("دانلود فایل به نسخه ۱.۴ یا جدیدتر ایتا نیاز دارد.");
       }
 
-      const response = await fetch(`${WORKER_URL}/api/download`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: currentImage })
-      });
-      const data = await response.json();
+      if (!currentDownloadUrl) {
+        const preparationId = downloadPreparationId;
+        downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
 
-      if (!response.ok || data.status !== "success" || !data.url) {
-        throw new Error(
-          data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
-        );
+        try {
+          const downloadUrl = await prepareEitaaDownloadUrl(currentImage);
+          if (preparationId !== downloadPreparationId) {
+            return;
+          }
+          currentDownloadUrl = downloadUrl;
+          showDownloadButtonStatus(
+            "لینک آماده شد؛ دوباره دکمه دانلود را بزنید."
+          );
+        } catch (error) {
+          if (preparationId !== downloadPreparationId) {
+            return;
+          }
+          const message =
+            error instanceof Error ? error.message : String(error);
+          showDownloadButtonStatus(
+            `خطا در آماده‌سازی دانلود: ${message}`,
+            message
+          );
+          console.error("Image download preparation failed:", error);
+        }
+        return;
       }
 
-      if (new URL(data.url).protocol !== "https:") {
-        throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
-      }
-
-      fallbackUrl = data.url;
+      fallbackUrl = currentDownloadUrl;
       downloadFallback.href = fallbackUrl;
       showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
       downloadFallbackTimeout = setTimeout(() => {
@@ -105,7 +143,7 @@ downloadBtn.addEventListener("click", async () => {
 
       eitaa.downloadFile(
         {
-          url: data.url,
+          url: currentDownloadUrl,
           file_name: "zarnegar-image.jpg"
         },
         isDownloading => {
@@ -177,6 +215,9 @@ generateBtn.addEventListener("click", async () => {
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
   downloadBtn.hidden = true;
+  downloadBtn.disabled = false;
+  currentDownloadUrl = "";
+  const preparationId = ++downloadPreparationId;
   clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
@@ -211,6 +252,38 @@ generateBtn.addEventListener("click", async () => {
 
     preview.appendChild(image);
     downloadBtn.hidden = false;
+
+    const eitaa = window.Eitaa?.WebApp;
+    if (
+      eitaa?.platform &&
+      eitaa.platform !== "unknown" &&
+      supportsEitaaDownload(eitaa)
+    ) {
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
+      prepareEitaaDownloadUrl(currentImage)
+        .then(downloadUrl => {
+          if (preparationId !== downloadPreparationId) {
+            return;
+          }
+          currentDownloadUrl = downloadUrl;
+          downloadBtn.disabled = false;
+          resetDownloadButton();
+        })
+        .catch(error => {
+          if (preparationId !== downloadPreparationId) {
+            return;
+          }
+          downloadBtn.disabled = false;
+          const message =
+            error instanceof Error ? error.message : String(error);
+          showDownloadButtonStatus(
+            `خطا در آماده‌سازی دانلود: ${message}`,
+            message
+          );
+          console.error("Image download preparation failed:", error);
+        });
+    }
 
   } catch (error) {
     preview.textContent = "خطا در ساخت تصویر: " + error.message;
