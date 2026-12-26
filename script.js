@@ -5,6 +5,7 @@ const styleSelect = document.getElementById("style");
 const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
 const downloadBtn = document.getElementById("downloadBtn");
+const downloadFallback = document.getElementById("downloadFallback");
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
 
@@ -26,6 +27,7 @@ const sizes = {
 
 let currentImage = "";
 let downloadButtonResetTimeout;
+let downloadFallbackTimeout;
 
 function resetDownloadButton() {
   clearTimeout(downloadButtonResetTimeout);
@@ -51,7 +53,11 @@ downloadBtn.addEventListener("click", async () => {
   clearTimeout(downloadButtonResetTimeout);
   downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
   downloadBtn.title = "";
+  clearTimeout(downloadFallbackTimeout);
+  downloadFallback.hidden = true;
+  downloadFallback.removeAttribute("href");
 
+  let fallbackUrl = "";
   try {
     const eitaa = window.Eitaa?.WebApp;
 
@@ -87,15 +93,28 @@ downloadBtn.addEventListener("click", async () => {
         throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
       }
 
-      showDownloadButtonStatus("دانلود شد");
+      fallbackUrl = data.url;
+      downloadFallback.href = fallbackUrl;
+      showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
+      downloadFallbackTimeout = setTimeout(() => {
+        downloadFallback.hidden = false;
+        showDownloadButtonStatus(
+          "دانلود شروع نشد؟ لینک مستقیم را امتحان کنید."
+        );
+      }, 10000);
+
       eitaa.downloadFile(
         {
           url: data.url,
           file_name: "zarnegar-image.jpg"
         },
         isDownloading => {
+          clearTimeout(downloadFallbackTimeout);
+          downloadFallback.hidden = isDownloading;
           showDownloadButtonStatus(
-            isDownloading ? "دانلود شد" : "دانلود لغو شد"
+            isDownloading
+              ? "دانلود در ایتا شروع شد."
+              : "دانلود ایتا انجام نشد؛ لینک مستقیم را امتحان کنید."
           );
         }
       );
@@ -113,7 +132,7 @@ downloadBtn.addEventListener("click", async () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      showDownloadButtonStatus("دانلود شد");
+      showDownloadButtonStatus("درخواست دانلود ارسال شد.");
       return;
     }
 
@@ -128,8 +147,13 @@ downloadBtn.addEventListener("click", async () => {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    showDownloadButtonStatus("دانلود شد");
+    showDownloadButtonStatus("درخواست دانلود ارسال شد.");
   } catch (error) {
+    clearTimeout(downloadFallbackTimeout);
+    if (fallbackUrl) {
+      downloadFallback.href = fallbackUrl;
+      downloadFallback.hidden = false;
+    }
     const message = error instanceof Error ? error.message : String(error);
     showDownloadButtonStatus(`خطا در دانلود: ${message}`, message);
     console.error("Image download failed:", error);
@@ -153,6 +177,9 @@ generateBtn.addEventListener("click", async () => {
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
   downloadBtn.hidden = true;
+  clearTimeout(downloadFallbackTimeout);
+  downloadFallback.hidden = true;
+  downloadFallback.removeAttribute("href");
   resetDownloadButton();
   currentImage = "";
   preview.textContent = "لطفاً منتظر بمانید...";

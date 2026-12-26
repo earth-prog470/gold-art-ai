@@ -118,6 +118,17 @@ button:hover {
     box-shadow: 0 8px 25px #c99d4544;
 }
 
+.download-fallback {
+    display: block;
+    margin-top: 14px;
+    color: #f3d48b;
+    text-align: center;
+}
+
+.download-fallback[hidden] {
+    display: none;
+}
+
 .preview {
     margin-top: 25px;
     min-height: 220px;
