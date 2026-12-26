@@ -99,7 +99,6 @@ textarea:focus, select:focus {
 }
 
 button {
-    display: block;
     width: 100%;
     margin-top: 28px;
     padding: 16px;
@@ -111,29 +110,20 @@ button {
     font-size: 16px;
     font-weight: 800;
     cursor: pointer;
-    transition: box-shadow 0.3s;
-    position: relative;
-    transform: none;
+    transition: 0.3s;
 }
 
 button:hover {
+    transform: translateY(-2px);
     box-shadow: 0 8px 25px #c99d4544;
 }
 
-button:disabled {
-    opacity: 0.8;
-    cursor: wait;
-}
-
-/* کادر تصویر */
 .preview {
-    display: flex;
-    position: relative;
-    width: 100%;
     margin-top: 25px;
     min-height: 220px;
     border: 1px dashed #66502b;
     border-radius: 14px;
+    display: flex;
     justify-content: center;
     align-items: center;
     color: #999;
@@ -143,29 +133,8 @@ button:disabled {
 }
 
 .preview img {
-    display: block;
-    width: 100%;
     max-width: 100%;
-    height: auto;
     border-radius: 10px;
-}
-
-/* دکمه دانلود مستقل از کادر تصویر */
-#downloadBtn {
-    display: block;
-    position: relative;
-    width: 100%;
-    min-height: 54px;
-    margin: 18px 0 0;
-    padding: 14px 12px;
-    line-height: 1.7;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    transform: none;
-}
-
-#downloadBtn[hidden] {
-    display: none !important;
 }
 
 footer {
