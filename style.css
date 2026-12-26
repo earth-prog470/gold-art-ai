@@ -137,6 +137,14 @@ button:hover {
     border-radius: 10px;
 }
 
+.download-status {
+    margin-top: 12px;
+    color: #d6ad55;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
 footer {
     text-align: center;
     padding: 25px;

@@ -5,11 +5,8 @@ const styleSelect = document.getElementById("style");
 const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
 const downloadBtn = document.getElementById("downloadBtn");
-const downloadStatus = document.createElement("p");
+const downloadStatus = document.getElementById("downloadStatus");
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
-
-downloadStatus.setAttribute("role", "status");
-downloadStatus.setAttribute("aria-live", "polite");
 
 const styles = {
   realistic: "photorealistic, realistic details",
@@ -37,6 +34,7 @@ downloadBtn.addEventListener("click", async () => {
   }
 
   downloadBtn.disabled = true;
+  downloadStatus.hidden = false;
   downloadStatus.textContent = "در حال آماده‌سازی دانلود...";
 
   try {
@@ -124,6 +122,8 @@ generateBtn.addEventListener("click", async () => {
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
   downloadBtn.hidden = true;
+  downloadStatus.hidden = true;
+  downloadStatus.textContent = "";
   currentImage = "";
   preview.textContent = "لطفاً منتظر بمانید...";
 
@@ -153,8 +153,6 @@ generateBtn.addEventListener("click", async () => {
     image.style.borderRadius = "12px";
 
     preview.appendChild(image);
-    preview.appendChild(downloadStatus);
-    downloadStatus.textContent = "";
     downloadBtn.hidden = false;
 
   } catch (error) {
