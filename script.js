@@ -34,11 +34,7 @@ let eitaaAuthenticated = false;
 async function authenticateWithEitaa() {
   const app = window.Eitaa?.WebApp;
 
-  // اجرای معمولی در مرورگر برای تست
-  if (!app || app.platform === "unknown") {
-    eitaaAuthenticated = true;
-    return;
-  }
+ 
 
   const initData = app.initData;
 
