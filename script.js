@@ -84,7 +84,7 @@ authenticateWithEitaa()
   .then(() => {
     generateBtn.disabled = false;
     console.log("ورود زرنگار موفق بود.");
-    preview.textContent = "✅ ورود موفق بود؛ آماده ساخت تصویر هستید.";
+    
   })
   .catch(error => {
     generateBtn.disabled = true;
