@@ -143,6 +143,16 @@ button:hover {
     overflow: hidden;
 }
 
+/* حالت انتظار هنگام ساخت تصویر */
+.preview.loading {
+    animation: preview-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes preview-pulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
 .preview img {
     max-width: 100%;
     border-radius: 10px;
