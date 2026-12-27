@@ -29,6 +29,7 @@ const sizes = {
 
 let currentImage = "";
 let eitaaAuthenticated = false;
+let sessionToken = "";
 let downloadButtonResetTimeout;
 
 // احراز هویت کاربر از طریق ایتا
@@ -59,8 +60,12 @@ async function authenticateWithEitaa() {
     throw new Error(data.message || "ورود ایتا ناموفق بود.");
   }
 
+  if (!data.sessionToken) {
+    throw new Error("توکن ورود از سرور دریافت نشد.");
+  }
+
+  sessionToken = data.sessionToken;
   eitaaAuthenticated = true;
-  let sessionToken = "";
 
   const user = data.user;
   const userProfile = document.getElementById("userProfile");
@@ -86,6 +91,7 @@ authenticateWithEitaa()
   })
   .catch(error => {
     eitaaAuthenticated = false;
+    sessionToken = "";
     generateBtn.disabled = true;
     preview.textContent = "ورود به زرنگار ناموفق بود: " + error.message;
     console.error("Authentication failed:", error);
@@ -107,7 +113,7 @@ function showDownloadButtonStatus(message, detail = "") {
 
 // دانلود تصویر
 downloadBtn.addEventListener("click", async () => {
-  if (!eitaaAuthenticated) {
+  if (!eitaaAuthenticated || !sessionToken) {
     showDownloadButtonStatus("ابتدا وارد ایتا شوید.");
     return;
   }
@@ -149,7 +155,8 @@ downloadBtn.addEventListener("click", async () => {
     const response = await fetch(`${WORKER_URL}/api/download`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${sessionToken}`
       },
       body: JSON.stringify({ image: currentImage })
     });
@@ -206,8 +213,7 @@ downloadBtn.addEventListener("click", async () => {
 
 // ساخت تصویر
 generateBtn.addEventListener("click", async () => {
-
-  if (!eitaaAuthenticated) {
+  if (!eitaaAuthenticated || !sessionToken) {
     preview.textContent = "ابتدا باید از طریق ایتا وارد شوید.";
     return;
   }
@@ -236,7 +242,8 @@ generateBtn.addEventListener("click", async () => {
     const response = await fetch(`${WORKER_URL}/api/generate`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${sessionToken}`
       },
       body: JSON.stringify({ prompt: finalPrompt })
     });
