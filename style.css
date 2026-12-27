@@ -18,8 +18,27 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
     padding: 24px 8%;
     border-bottom: 1px solid #292319;
+}
+
+.header-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.header .back-button {
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 16px;
+    border: 1px solid #d6ad55;
+    background: #201a10;
+    color: #f3d48b;
+    font-size: 14px;
+    white-space: nowrap;
 }
 
 .logo {
@@ -158,6 +177,19 @@ footer {
 @media(max-width: 600px) {
     .header {
         padding: 18px 5%;
+    }
+
+    .header-brand {
+        gap: 10px;
+    }
+
+    .header .back-button {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    .tagline {
+        font-size: 11px;
     }
 
     .hero h1 {

@@ -6,6 +6,7 @@ const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
 const downloadBtn = document.getElementById("downloadBtn");
 const downloadFallback = document.getElementById("downloadFallback");
+const backBtn = document.getElementById("backBtn");
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
 
@@ -224,10 +225,18 @@ console.log("Eitaa SDK:", window.Eitaa?.WebApp);
 // مدیریت دکمه بازگشت ایتا
 const eitaaApp = window.Eitaa?.WebApp;
 
-if (eitaaApp?.BackButton) {
-    eitaaApp.BackButton.onClick(() => {
+function goBack() {
+    if (typeof eitaaApp?.close === "function") {
         eitaaApp.close();
-    });
+        return;
+    }
 
+    window.history.back();
+}
+
+backBtn.addEventListener("click", goBack);
+
+if (eitaaApp?.BackButton) {
+    eitaaApp.BackButton.onClick(goBack);
     eitaaApp.BackButton.show();
 }
