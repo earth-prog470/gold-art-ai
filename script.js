@@ -1,4 +1,3 @@
-
 const generateBtn = document.getElementById("generateBtn");
 const promptInput = document.getElementById("prompt");
 const styleSelect = document.getElementById("style");
@@ -6,40 +5,57 @@ const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
 const downloadBtn = document.getElementById("downloadBtn");
 const downloadFallback = document.getElementById("downloadFallback");
+const backBtn = document.getElementById("backBtn");
+
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
 const SETTINGS_KEY = "bh_zarnegar_settings";
+const AUTH_TIMEOUT_MS = 30000;
 const GENERATE_TIMEOUT_MS = 120000;
 const DOWNLOAD_TIMEOUT_MS = 30000;
 
-// لایهٔ ارتباط با ایتا — همهٔ فراخوانی‌های SDK داخل try/catch تا در مرورگر معمولی هم بی‌خطا کار کند
-const WB = (window.Eitaa && window.Eitaa.WebApp) || null;
+const WB = window.Eitaa?.WebApp || null;
 const App = {
-  ready() { try { if (WB) { WB.ready(); WB.expand(); } } catch (e) {} },
-  user() {
+  ready() {
     try {
-      const u = WB && WB.initDataUnsafe && WB.initDataUnsafe.user;
-      if (u) return { id: u.id || 0, name: u.first_name || u.username || 'کاربر' };
-    } catch (e) {}
-    return { id: 0, name: 'کاربر' };
+      if (WB) {
+        WB.ready();
+        WB.expand();
+      }
+    } catch (error) {}
   },
-  showBack(v) { try { if (WB && WB.BackButton) (v ? WB.BackButton.show() : WB.BackButton.hide()); } catch (e) {} },
-  onBack(cb) { try { if (WB && WB.BackButton) WB.BackButton.onClick(cb); } catch (e) {} },
+  showBack(show) {
+    try {
+      if (WB?.BackButton) {
+        if (show) WB.BackButton.show();
+        else WB.BackButton.hide();
+      }
+    } catch (error) {}
+  },
+  onBack(callback) {
+    try {
+      WB?.BackButton?.onClick(callback);
+    } catch (error) {}
+  },
   haptic(type) {
     try {
-      if (WB && WB.HapticFeedback) {
-        if (type === 'success') WB.HapticFeedback.notificationOccurred('success');
-        else if (type === 'error') WB.HapticFeedback.notificationOccurred('error');
-        else WB.HapticFeedback.impactOccurred('light');
+      if (WB?.HapticFeedback) {
+        if (type === "success") WB.HapticFeedback.notificationOccurred("success");
+        else if (type === "error") WB.HapticFeedback.notificationOccurred("error");
+        else WB.HapticFeedback.impactOccurred("light");
       }
-    } catch (e) {}
+    } catch (error) {}
   }
 };
+
 App.ready();
 
-// هماهنگ‌کردن رنگ سربرگ و پس‌زمینهٔ ایتا با تم تاریک برنامه
-try { if (WB && typeof WB.setHeaderColor === "function") WB.setHeaderColor("#090909"); } catch (e) {}
-try { if (WB && typeof WB.setBackgroundColor === "function") WB.setBackgroundColor("#090909"); } catch (e) {}
+try {
+  if (typeof WB?.setHeaderColor === "function") WB.setHeaderColor("#090909");
+} catch (error) {}
+try {
+  if (typeof WB?.setBackgroundColor === "function") WB.setBackgroundColor("#090909");
+} catch (error) {}
 
 const styles = {
   realistic: "photorealistic, realistic details",
@@ -58,11 +74,12 @@ const sizes = {
 };
 
 let currentImage = "";
+let eitaaAuthenticated = false;
+let sessionToken = "";
 let downloadButtonResetTimeout;
 let downloadFallbackTimeout;
 let saveSettingsTimer;
 
-// ذخیره و بازیابی امن آخرین تنظیمات کاربر (localStorage با JSON امن)
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
@@ -70,18 +87,92 @@ function saveSettings() {
       style: styleSelect.value,
       size: sizeSelect.value
     }));
-  } catch (e) {}
+  } catch (error) {}
 }
 
 function restoreSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return;
+
     const saved = JSON.parse(raw);
-    if (typeof saved.prompt === "string") promptInput.value = saved.prompt.slice(0, 800);
-    if (saved.style && styles[saved.style]) styleSelect.value = saved.style;
-    if (saved.size && sizes[saved.size]) sizeSelect.value = saved.size;
-  } catch (e) {}
+    if (typeof saved.prompt === "string") {
+      promptInput.value = saved.prompt.slice(0, 800);
+    }
+    if (saved.style && Object.prototype.hasOwnProperty.call(styles, saved.style)) {
+      styleSelect.value = saved.style;
+    }
+    if (saved.size && Object.prototype.hasOwnProperty.call(sizes, saved.size)) {
+      sizeSelect.value = saved.size;
+    }
+  } catch (error) {}
+}
+
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error("پاسخ سرور نامعتبر بود؛ لطفاً کمی بعد دوباره تلاش کن.");
+  }
+}
+
+function describeError(error) {
+  if (error?.name === "AbortError") {
+    return "زمان انتظار برای سرور به پایان رسید؛ لطفاً دوباره تلاش کن.";
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof TypeError && /fetch/i.test(message)) {
+    return "ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی کن.";
+  }
+  return message;
+}
+
+function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+async function authenticateWithEitaa() {
+  if (!WB) {
+    throw new Error("لطفاً زرنگار را از داخل ایتا باز کنید.");
+  }
+
+  if (!WB.initData) {
+    throw new Error("اطلاعات ورود ایتا دریافت نشد.");
+  }
+
+  const response = await fetchWithTimeout(
+    `${WORKER_URL}/api/auth/eitaa`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: WB.initData })
+    },
+    AUTH_TIMEOUT_MS
+  );
+  const data = await readJson(response);
+
+  if (!response.ok || data.authenticated !== true || !data.user) {
+    throw new Error(data.message || "ورود ایتا ناموفق بود.");
+  }
+  if (typeof data.sessionToken !== "string" || !data.sessionToken) {
+    throw new Error("توکن ورود از سرور دریافت نشد.");
+  }
+
+  sessionToken = data.sessionToken;
+  eitaaAuthenticated = true;
+
+  const userProfile = document.getElementById("userProfile");
+  const userName = document.getElementById("userName");
+  const userId = document.getElementById("userId");
+  if (userProfile && userName && userId) {
+    userName.textContent = data.user.first_name || "کاربر زرنگار";
+    userId.textContent = data.user.id || "";
+    userProfile.hidden = false;
+  }
 }
 
 function resetDownloadButton() {
@@ -97,37 +188,9 @@ function showDownloadButtonStatus(message, detail = "") {
   downloadButtonResetTimeout = setTimeout(resetDownloadButton, 4000);
 }
 
-// دریافت پاسخ JSON با پیام فارسی در صورت پاسخ نامعتبر سرور
-async function readJson(response) {
-  try {
-    return await response.json();
-  } catch (e) {
-    throw new Error("پاسخ سرور نامعتبر بود؛ لطفاً کمی بعد دوباره تلاش کن.");
-  }
-}
-
-// تبدیل خطاهای فنی به پیام فارسی قابل فهم برای کاربر
-function describeError(error) {
-  if (error && error.name === "AbortError") {
-    return "زمان انتظار برای سرور به پایان رسید؛ لطفاً دوباره تلاش کن.";
-  }
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof TypeError && /fetch/i.test(message)) {
-    return "ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی کن.";
-  }
-  return message;
-}
-
-// محدودکردن زمان درخواست‌ها تا رابط کاربری برای همیشه قفل نشود
-function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
-}
-
-// مقایسهٔ نسخهٔ ایتا با «۱.۴» برای اجازهٔ دانلود بومی
 function eitaaSupportsDownload(eitaa) {
-  if (typeof eitaa.downloadFile !== "function") return false;
+  if (typeof eitaa?.downloadFile !== "function") return false;
+
   const [major, minor = 0] = String(eitaa.version || "")
     .split(".")
     .map(Number);
@@ -138,7 +201,6 @@ function eitaaSupportsDownload(eitaa) {
   );
 }
 
-// دانلود تصویر با مسیر مرورگر (در همهٔ محیط‌ها به‌عنوان جایگزین مطمئن)
 async function browserDownload() {
   const link = document.createElement("a");
   link.download = "zarnegar-image.jpg";
@@ -154,10 +216,15 @@ async function browserDownload() {
     return;
   }
 
-  const imageResponse = await fetchWithTimeout(currentImage, {}, DOWNLOAD_TIMEOUT_MS);
+  const imageResponse = await fetchWithTimeout(
+    currentImage,
+    {},
+    DOWNLOAD_TIMEOUT_MS
+  );
   if (!imageResponse.ok) {
     throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
   }
+
   const imageBlob = await imageResponse.blob();
   const objectUrl = URL.createObjectURL(imageBlob);
   link.href = objectUrl;
@@ -167,8 +234,11 @@ async function browserDownload() {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
-// دانلود تصویر: اول مسیر بومی ایتا، و اگر ممکن نبود، مسیر مرورگر تا کاربر بی‌راه نماند
 downloadBtn.addEventListener("click", async () => {
+  if (!eitaaAuthenticated || !sessionToken) {
+    showDownloadButtonStatus("ابتدا وارد ایتا شوید.");
+    return;
+  }
   if (!currentImage) {
     showDownloadButtonStatus("تصویری برای دانلود وجود ندارد.");
     return;
@@ -176,25 +246,32 @@ downloadBtn.addEventListener("click", async () => {
 
   downloadBtn.disabled = true;
   clearTimeout(downloadButtonResetTimeout);
+  clearTimeout(downloadFallbackTimeout);
   downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
   downloadBtn.title = "";
-  clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
   App.haptic("light");
 
-  const isEitaaEnv = !!(WB && WB.platform && WB.platform !== "unknown");
+  const isEitaaEnv = !!(WB?.platform && WB.platform !== "unknown");
   let eitaaHandled = false;
   let fallbackUrl = "";
   let primaryError = "";
 
   if (isEitaaEnv) {
     try {
-      const response = await fetchWithTimeout(`${WORKER_URL}/api/download`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: currentImage })
-      }, DOWNLOAD_TIMEOUT_MS);
+      const response = await fetchWithTimeout(
+        `${WORKER_URL}/api/download`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${sessionToken}`
+          },
+          body: JSON.stringify({ image: currentImage })
+        },
+        DOWNLOAD_TIMEOUT_MS
+      );
       const data = await readJson(response);
 
       if (!response.ok || data.status !== "success" || !data.url) {
@@ -202,7 +279,6 @@ downloadBtn.addEventListener("click", async () => {
           data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
         );
       }
-
       if (new URL(data.url).protocol !== "https:") {
         throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
       }
@@ -237,10 +313,7 @@ downloadBtn.addEventListener("click", async () => {
         App.haptic("success");
         eitaaHandled = true;
       } else {
-        // نسخهٔ ایتا از دانلود بومی پشتیبانی نمی‌کند: بازکردن لینک مستقیم + نمایش لینک جایگزین
-        try {
-          if (typeof WB.openLink === "function") WB.openLink(fallbackUrl);
-        } catch (e) {}
+        if (typeof WB.openLink === "function") WB.openLink(fallbackUrl);
         downloadFallback.hidden = false;
         showDownloadButtonStatus(
           "این نسخهٔ ایتا از دانلود مستقیم پشتیبانی نمی‌کند؛ لینک مستقیم برای تو باز شد."
@@ -255,7 +328,6 @@ downloadBtn.addEventListener("click", async () => {
   }
 
   if (!eitaaHandled) {
-    // مسیر مرورگر: هم در مرورگر معمولی، هم به‌عنوان جایگزین وقتی مسیر ایتا شکست خورده است
     try {
       await browserDownload();
       const joiner = /[.!?؟]$/.test(primaryError) ? " " : "؛ ";
@@ -282,10 +354,13 @@ downloadBtn.addEventListener("click", async () => {
   downloadBtn.disabled = false;
 });
 
-// ساخت تصویر
 generateBtn.addEventListener("click", async () => {
-  const prompt = promptInput.value.trim();
+  if (!eitaaAuthenticated || !sessionToken) {
+    preview.textContent = "ابتدا باید از طریق ایتا وارد شوید.";
+    return;
+  }
 
+  const prompt = promptInput.value.trim();
   if (!prompt) {
     preview.textContent = "لطفاً توضیح تصویر را وارد کن.";
     return;
@@ -310,12 +385,14 @@ generateBtn.addEventListener("click", async () => {
       `${WORKER_URL}/api/generate`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${sessionToken}`
+        },
         body: JSON.stringify({ prompt: finalPrompt })
       },
       GENERATE_TIMEOUT_MS
     );
-
     const data = await readJson(response);
 
     if (!response.ok || data.status !== "success" || !data.image) {
@@ -331,12 +408,11 @@ generateBtn.addEventListener("click", async () => {
     image.alt = "تصویر ساخته‌شده با زرنگار";
     image.style.width = "100%";
     image.style.borderRadius = "12px";
-
     preview.appendChild(image);
+
     downloadBtn.hidden = false;
     App.haptic("success");
     saveSettings();
-
   } catch (error) {
     preview.classList.remove("loading");
     preview.textContent = "خطا در ساخت تصویر: " + describeError(error);
@@ -347,7 +423,31 @@ generateBtn.addEventListener("click", async () => {
   }
 });
 
-// ذخیرهٔ خودکار آخرین تنظیمات کاربر
+function goBack() {
+  if (typeof WB?.close === "function") {
+    WB.close();
+    return;
+  }
+  window.history.back();
+}
+
+backBtn.addEventListener("click", goBack);
+App.onBack(goBack);
+App.showBack(true);
+
+generateBtn.disabled = true;
+authenticateWithEitaa()
+  .then(() => {
+    generateBtn.disabled = false;
+  })
+  .catch(error => {
+    eitaaAuthenticated = false;
+    sessionToken = "";
+    generateBtn.disabled = true;
+    preview.textContent = "ورود به زرنگار ناموفق بود: " + describeError(error);
+    console.error("Authentication failed:", error);
+  });
+
 promptInput.addEventListener("input", () => {
   clearTimeout(saveSettingsTimer);
   saveSettingsTimer = setTimeout(saveSettings, 400);

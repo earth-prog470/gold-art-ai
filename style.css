@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
 
 * {
@@ -18,8 +17,27 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
     padding: 24px 8%;
     border-bottom: 1px solid #292319;
+}
+
+.header-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.header .back-button {
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 16px;
+    border: 1px solid #d6ad55;
+    background: #201a10;
+    color: #f3d48b;
+    font-size: 14px;
+    white-space: nowrap;
 }
 
 .logo {
@@ -31,6 +49,62 @@ body {
 .tagline {
     color: #999;
     font-size: 13px;
+}
+
+.user-profile {
+    width: 90%;
+    max-width: 760px;
+    margin: 25px auto -35px;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #19160f, #111);
+    border: 1px solid #66502b;
+    border-radius: 16px;
+    box-shadow: 0 8px 25px #0006;
+}
+
+.user-profile[hidden] {
+    display: none;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.user-avatar {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #302515;
+    color: #f3d48b;
+    font-size: 25px;
+}
+
+.user-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.user-details strong {
+    color: #f3d48b;
+    font-size: 15px;
+}
+
+.user-details span {
+    color: #aaa;
+    font-size: 12px;
+}
+
+.user-details .user-status {
+    color: #79c995;
+    font-size: 11px;
 }
 
 .container {
@@ -143,7 +217,6 @@ button:hover {
     overflow: hidden;
 }
 
-/* حالت انتظار هنگام ساخت تصویر */
 .preview.loading {
     animation: preview-pulse 1.4s ease-in-out infinite;
 }
@@ -168,6 +241,19 @@ footer {
 @media(max-width: 600px) {
     .header {
         padding: 18px 5%;
+    }
+
+    .header-brand {
+        gap: 10px;
+    }
+
+    .header .back-button {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    .tagline {
+        font-size: 11px;
     }
 
     .hero h1 {
