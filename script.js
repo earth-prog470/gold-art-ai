@@ -60,6 +60,7 @@ async function authenticateWithEitaa() {
   }
 
   eitaaAuthenticated = true;
+  let sessionToken = "";
 
   const user = data.user;
   const userProfile = document.getElementById("userProfile");
