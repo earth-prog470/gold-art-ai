@@ -221,3 +221,13 @@ generateBtn.addEventListener("click", async () => {
 });
 
 console.log("Eitaa SDK:", window.Eitaa?.WebApp);
+// مدیریت دکمه بازگشت ایتا
+const eitaaApp = window.Eitaa?.WebApp;
+
+if (eitaaApp?.BackButton) {
+    eitaaApp.BackButton.onClick(() => {
+        eitaaApp.close();
+    });
+
+    eitaaApp.BackButton.show();
+}
