@@ -28,7 +28,6 @@ const sizes = {
 
 let currentImage = "";
 let downloadButtonResetTimeout;
-let downloadFallbackTimeout;
 
 function resetDownloadButton() {
   clearTimeout(downloadButtonResetTimeout);
@@ -54,7 +53,6 @@ downloadBtn.addEventListener("click", async () => {
   clearTimeout(downloadButtonResetTimeout);
   downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
   downloadBtn.title = "";
-  clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
 
@@ -96,13 +94,8 @@ downloadBtn.addEventListener("click", async () => {
 
       fallbackUrl = data.url;
       downloadFallback.href = fallbackUrl;
+      downloadFallback.hidden = false;
       showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
-      downloadFallbackTimeout = setTimeout(() => {
-        downloadFallback.hidden = false;
-        showDownloadButtonStatus(
-          "دانلود شروع نشد؟ لینک مستقیم را امتحان کنید."
-        );
-      }, 10000);
 
       eitaa.downloadFile(
         {
@@ -110,7 +103,6 @@ downloadBtn.addEventListener("click", async () => {
           file_name: "zarnegar-image.jpg"
         },
         isDownloading => {
-          clearTimeout(downloadFallbackTimeout);
           downloadFallback.hidden = isDownloading;
           showDownloadButtonStatus(
             isDownloading
@@ -150,7 +142,6 @@ downloadBtn.addEventListener("click", async () => {
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     showDownloadButtonStatus("درخواست دانلود ارسال شد.");
   } catch (error) {
-    clearTimeout(downloadFallbackTimeout);
     if (fallbackUrl) {
       downloadFallback.href = fallbackUrl;
       downloadFallback.hidden = false;
@@ -178,7 +169,6 @@ generateBtn.addEventListener("click", async () => {
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
   downloadBtn.hidden = true;
-  clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
   resetDownloadButton();
