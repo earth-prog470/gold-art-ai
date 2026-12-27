@@ -27,6 +27,58 @@ const sizes = {
 };
 
 let currentImage = "";
+
+
+let eitaaAuthenticated = false;
+
+async function authenticateWithEitaa() {
+  const app = window.Eitaa?.WebApp;
+
+  // اجرای معمولی در مرورگر برای تست
+  if (!app || app.platform === "unknown") {
+    eitaaAuthenticated = true;
+    return;
+  }
+
+  const initData = app.initData;
+
+  if (!initData) {
+    throw new Error("اطلاعات ورود ایتا دریافت نشد.");
+  }
+
+  const response = await fetch(
+    `${WORKER_URL}/api/auth/eitaa`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ initData })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.authenticated) {
+    throw new Error(data.message || "ورود ایتا ناموفق بود.");
+  }
+
+  eitaaAuthenticated = true;
+  console.log("Eitaa user authenticated:", data.user.id);
+}
+
+authenticateWithEitaa()
+  .then(() => {
+    generateBtn.disabled = false;
+    console.log("ورود زرنگار موفق بود.");
+  })
+  .catch(error => {
+    generateBtn.disabled = true;
+    preview.textContent = "ورود به زرنگار ناموفق بود: " + error.message;
+    console.error(error);
+  });
+
+  
 let downloadButtonResetTimeout;
 
 function resetDownloadButton() {
