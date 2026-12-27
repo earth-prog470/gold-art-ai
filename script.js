@@ -64,7 +64,20 @@ async function authenticateWithEitaa() {
   }
 
   eitaaAuthenticated = true;
-  console.log("Eitaa user authenticated:", data.user.id);
+
+const user = data.user;
+
+const userProfile = document.getElementById("userProfile");
+const userName = document.getElementById("userName");
+const userId = document.getElementById("userId");
+
+if (userProfile && userName && userId) {
+  userName.textContent = user.first_name || "کاربر زرنگار";
+  userId.textContent = user.id;
+  userProfile.hidden = false;
+}
+
+console.log("Eitaa user authenticated:", user.id);
 }
 
 authenticateWithEitaa()
