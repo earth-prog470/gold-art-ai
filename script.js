@@ -7,6 +7,7 @@ const preview = document.getElementById("preview");
 const downloadBtn = document.getElementById("downloadBtn");
 const downloadFallback = document.getElementById("downloadFallback");
 const backBtn = document.getElementById("backBtn");
+
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
 
@@ -27,14 +28,16 @@ const sizes = {
 };
 
 let currentImage = "";
-
-
 let eitaaAuthenticated = false;
+let downloadButtonResetTimeout;
 
+// احراز هویت کاربر از طریق ایتا
 async function authenticateWithEitaa() {
   const app = window.Eitaa?.WebApp;
 
- 
+  if (!app) {
+    throw new Error("لطفاً زرنگار را از داخل ایتا باز کنید.");
+  }
 
   const initData = app.initData;
 
@@ -42,55 +45,52 @@ async function authenticateWithEitaa() {
     throw new Error("اطلاعات ورود ایتا دریافت نشد.");
   }
 
-  const response = await fetch(
-    `${WORKER_URL}/api/auth/eitaa`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ initData })
-    }
-  );
+  const response = await fetch(`${WORKER_URL}/api/auth/eitaa`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ initData })
+  });
 
   const data = await response.json();
 
-  if (!response.ok || !data.authenticated) {
+  if (!response.ok || !data.authenticated || !data.user) {
     throw new Error(data.message || "ورود ایتا ناموفق بود.");
   }
 
   eitaaAuthenticated = true;
 
-const user = data.user;
+  const user = data.user;
+  const userProfile = document.getElementById("userProfile");
+  const userName = document.getElementById("userName");
+  const userId = document.getElementById("userId");
 
-const userProfile = document.getElementById("userProfile");
-const userName = document.getElementById("userName");
-const userId = document.getElementById("userId");
+  if (userProfile && userName && userId) {
+    userName.textContent = user.first_name || "کاربر زرنگار";
+    userId.textContent = user.id;
+    userProfile.hidden = false;
+  }
 
-if (userProfile && userName && userId) {
-  userName.textContent = user.first_name || "کاربر زرنگار";
-  userId.textContent = user.id;
-  userProfile.hidden = false;
+  console.log("Eitaa user authenticated:", user.id);
 }
 
-console.log("Eitaa user authenticated:", user.id);
-}
+// شروع احراز هویت
+generateBtn.disabled = true;
 
 authenticateWithEitaa()
   .then(() => {
     generateBtn.disabled = false;
     console.log("ورود زرنگار موفق بود.");
-    
   })
   .catch(error => {
+    eitaaAuthenticated = false;
     generateBtn.disabled = true;
     preview.textContent = "ورود به زرنگار ناموفق بود: " + error.message;
-    console.error(error);
+    console.error("Authentication failed:", error);
   });
 
-  
-let downloadButtonResetTimeout;
-
+// بازنشانی وضعیت دکمه دانلود
 function resetDownloadButton() {
   clearTimeout(downloadButtonResetTimeout);
   downloadBtn.textContent = DOWNLOAD_BUTTON_LABEL;
@@ -104,8 +104,13 @@ function showDownloadButtonStatus(message, detail = "") {
   downloadButtonResetTimeout = setTimeout(resetDownloadButton, 4000);
 }
 
-// دانلود تصویر از طریق SDK ایتا یا مرورگر
+// دانلود تصویر
 downloadBtn.addEventListener("click", async () => {
+  if (!eitaaAuthenticated) {
+    showDownloadButtonStatus("ابتدا وارد ایتا شوید.");
+    return;
+  }
+
   if (!currentImage) {
     showDownloadButtonStatus("تصویری برای دانلود وجود ندارد.");
     return;
@@ -114,103 +119,85 @@ downloadBtn.addEventListener("click", async () => {
   downloadBtn.disabled = true;
   clearTimeout(downloadButtonResetTimeout);
   downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
-  downloadBtn.title = "";
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
 
   let fallbackUrl = "";
+
   try {
     const eitaa = window.Eitaa?.WebApp;
 
-    if (eitaa?.platform && eitaa.platform !== "unknown") {
-      const [major, minor = 0] = String(eitaa.version || "")
-        .split(".")
-        .map(Number);
-
-      if (
-        typeof eitaa.downloadFile !== "function" ||
-        !Number.isFinite(major) ||
-        !Number.isFinite(minor) ||
-        major < 1 ||
-        (major === 1 && minor < 4)
-      ) {
-        throw new Error("دانلود فایل به نسخه ۱.۴ یا جدیدتر ایتا نیاز دارد.");
-      }
-
-      const response = await fetch(`${WORKER_URL}/api/download`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: currentImage })
-      });
-      const data = await response.json();
-
-      if (!response.ok || data.status !== "success" || !data.url) {
-        throw new Error(
-          data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
-        );
-      }
-
-      if (new URL(data.url).protocol !== "https:") {
-        throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
-      }
-
-      fallbackUrl = data.url;
-      downloadFallback.href = fallbackUrl;
-      downloadFallback.hidden = false;
-      showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
-
-      eitaa.downloadFile(
-        {
-          url: data.url,
-          file_name: "zarnegar-image.jpg"
-        },
-        isDownloading => {
-          downloadFallback.hidden = isDownloading;
-          showDownloadButtonStatus(
-            isDownloading
-              ? "دانلود در ایتا شروع شد."
-              : "دانلود ایتا انجام نشد؛ لینک مستقیم را امتحان کنید."
-          );
-        }
-      );
-      return;
+    if (!eitaa || eitaa.platform === "unknown") {
+      throw new Error("دانلود فقط از داخل ایتا امکان‌پذیر است.");
     }
 
-    const link = document.createElement("a");
-    link.download = "zarnegar-image.jpg";
+    const [major, minor = 0] = String(eitaa.version || "")
+      .split(".")
+      .map(Number);
 
     if (
-      currentImage.startsWith("data:image/") ||
-      currentImage.startsWith("blob:")
+      typeof eitaa.downloadFile !== "function" ||
+      !Number.isFinite(major) ||
+      !Number.isFinite(minor) ||
+      major < 1 ||
+      (major === 1 && minor < 4)
     ) {
-      link.href = currentImage;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      showDownloadButtonStatus("درخواست دانلود ارسال شد.");
-      return;
+      throw new Error("دانلود فایل به نسخه ۱.۴ یا جدیدتر ایتا نیاز دارد.");
     }
 
-    const imageResponse = await fetch(currentImage);
-    if (!imageResponse.ok) {
-      throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
+    const response = await fetch(`${WORKER_URL}/api/download`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ image: currentImage })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data.status !== "success" || !data.url) {
+      throw new Error(
+        data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
+      );
     }
-    const imageBlob = await imageResponse.blob();
-    const objectUrl = URL.createObjectURL(imageBlob);
-    link.href = objectUrl;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    showDownloadButtonStatus("درخواست دانلود ارسال شد.");
+
+    if (new URL(data.url).protocol !== "https:") {
+      throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
+    }
+
+    fallbackUrl = data.url;
+    downloadFallback.href = fallbackUrl;
+    downloadFallback.hidden = false;
+
+    showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
+
+    eitaa.downloadFile(
+      {
+        url: data.url,
+        file_name: "zarnegar-image.jpg"
+      },
+      isDownloading => {
+        downloadFallback.hidden = isDownloading;
+
+        showDownloadButtonStatus(
+          isDownloading
+            ? "دانلود در ایتا شروع شد."
+            : "دانلود ایتا انجام نشد؛ لینک مستقیم را امتحان کنید."
+        );
+      }
+    );
+
   } catch (error) {
     if (fallbackUrl) {
       downloadFallback.href = fallbackUrl;
       downloadFallback.hidden = false;
     }
+
     const message = error instanceof Error ? error.message : String(error);
+
     showDownloadButtonStatus(`خطا در دانلود: ${message}`, message);
     console.error("Image download failed:", error);
+
   } finally {
     downloadBtn.disabled = false;
   }
@@ -218,6 +205,12 @@ downloadBtn.addEventListener("click", async () => {
 
 // ساخت تصویر
 generateBtn.addEventListener("click", async () => {
+
+  if (!eitaaAuthenticated) {
+    preview.textContent = "ابتدا باید از طریق ایتا وارد شوید.";
+    return;
+  }
+
   const prompt = promptInput.value.trim();
 
   if (!prompt) {
@@ -233,24 +226,26 @@ generateBtn.addEventListener("click", async () => {
   downloadBtn.hidden = true;
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
+
   resetDownloadButton();
   currentImage = "";
   preview.textContent = "لطفاً منتظر بمانید...";
 
   try {
-    const response = await fetch(
-      `${WORKER_URL}/api/generate`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: finalPrompt })
-      }
-    );
+    const response = await fetch(`${WORKER_URL}/api/generate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ prompt: finalPrompt })
+    });
 
     const data = await response.json();
 
     if (!response.ok || data.status !== "success" || !data.image) {
-      throw new Error(data.details || data.message || "ساخت تصویر ناموفق بود.");
+      throw new Error(
+        data.details || data.message || "ساخت تصویر ناموفق بود."
+      );
     }
 
     currentImage = data.image;
@@ -267,28 +262,31 @@ generateBtn.addEventListener("click", async () => {
 
   } catch (error) {
     preview.textContent = "خطا در ساخت تصویر: " + error.message;
+    console.error("Image generation failed:", error);
+
   } finally {
     generateBtn.disabled = false;
     generateBtn.textContent = "✦ ساخت تصویر";
   }
 });
 
-console.log("Eitaa SDK:", window.Eitaa?.WebApp);
 // مدیریت دکمه بازگشت ایتا
+console.log("Eitaa SDK:", window.Eitaa?.WebApp);
+
 const eitaaApp = window.Eitaa?.WebApp;
 
 function goBack() {
-    if (typeof eitaaApp?.close === "function") {
-        eitaaApp.close();
-        return;
-    }
+  if (typeof eitaaApp?.close === "function") {
+    eitaaApp.close();
+    return;
+  }
 
-    window.history.back();
+  window.history.back();
 }
 
 backBtn.addEventListener("click", goBack);
 
 if (eitaaApp?.BackButton) {
-    eitaaApp.BackButton.onClick(goBack);
-    eitaaApp.BackButton.show();
+  eitaaApp.BackButton.onClick(goBack);
+  eitaaApp.BackButton.show();
 }
