@@ -11,7 +11,6 @@ const backBtn = document.getElementById("backBtn");
 
 const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
-const SETTINGS_KEY = "bh_zarnegar_settings";
 const AUTH_TIMEOUT_MS = 30000;
 const GENERATE_TIMEOUT_MS = 180000;
 const DOWNLOAD_TIMEOUT_MS = 45000;
@@ -38,6 +37,11 @@ const App = {
   onBack(callback) {
     try {
       WB?.BackButton?.onClick(callback);
+    } catch (error) {}
+  },
+  onResume(callback) {
+    try {
+      if (typeof WB?.onEvent === "function") WB.onEvent("activated", callback);
     } catch (error) {}
   },
   haptic(type) {
@@ -97,34 +101,8 @@ let eitaaAuthenticated = false;
 let sessionToken = "";
 let downloadButtonResetTimeout;
 let downloadFallbackTimeout;
-
-function saveSettings() {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      style: styleSelect.value,
-      size: sizeSelect.value
-    }));
-  } catch (error) {}
-}
-
-function restoreSettings() {
-  promptInput.value = "";
-
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (saved.style && Object.prototype.hasOwnProperty.call(styles, saved.style)) {
-        styleSelect.value = saved.style;
-      }
-      if (saved.size && Object.prototype.hasOwnProperty.call(sizes, saved.size)) {
-        sizeSelect.value = saved.size;
-      }
-    }
-  } catch (error) {}
-
-  saveSettings();
-}
+let generationRunId = 0;
+let downloadRunId = 0;
 
 async function readJson(response) {
   try {
@@ -207,6 +185,35 @@ function resetDownloadButton() {
   downloadBtn.title = "";
 }
 
+function resetPageState() {
+  generationRunId++;
+  downloadRunId++;
+  clearTimeout(downloadFallbackTimeout);
+
+  promptInput.value = "";
+  styleSelect.selectedIndex = 0;
+  sizeSelect.selectedIndex = 0;
+  currentImage = "";
+
+  preview.classList.remove("loading");
+  preview.textContent = "تصویر ساخته‌شده اینجا نمایش داده می‌شود";
+  translatedPromptDetails.open = false;
+  translatedPromptDetails.hidden = true;
+  translatedPromptText.textContent = "";
+
+  generateBtn.disabled = !eitaaAuthenticated;
+  generateBtn.textContent = "✦ ساخت تصویر";
+  downloadBtn.disabled = false;
+  downloadBtn.hidden = true;
+  resetDownloadButton();
+  downloadFallback.hidden = true;
+  downloadFallback.removeAttribute("href");
+
+  try {
+    localStorage.removeItem("bh_zarnegar_settings");
+  } catch (error) {}
+}
+
 function showDownloadButtonStatus(message, detail = "") {
   clearTimeout(downloadButtonResetTimeout);
   downloadBtn.textContent = message;
@@ -227,15 +234,16 @@ function eitaaSupportsDownload(eitaa) {
   );
 }
 
-async function browserDownload() {
+async function browserDownload(imageUrl, runId) {
   const link = document.createElement("a");
   link.download = "zarnegar-image.jpg";
+  const isCurrentDownload = () => runId === downloadRunId;
 
   if (
-    currentImage.startsWith("data:image/") ||
-    currentImage.startsWith("blob:")
+    imageUrl.startsWith("data:image/") ||
+    imageUrl.startsWith("blob:")
   ) {
-    link.href = currentImage;
+    link.href = imageUrl;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -244,26 +252,30 @@ async function browserDownload() {
 
   try {
     const imageResponse = await fetchWithTimeout(
-      currentImage,
+      imageUrl,
       { cache: "force-cache" },
       DOWNLOAD_TIMEOUT_MS
     );
+    if (!isCurrentDownload()) return;
     if (!imageResponse.ok) {
       throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
     }
 
     const imageBlob = await imageResponse.blob();
+    if (!isCurrentDownload()) return;
     if (typeof URL.createObjectURL !== "function") {
-      link.href = currentImage;
+      link.href = imageUrl;
     } else {
       const objectUrl = URL.createObjectURL(imageBlob);
       link.href = objectUrl;
       setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
   } catch (error) {
-    link.href = currentImage;
+    if (!isCurrentDownload()) return;
+    link.href = imageUrl;
   }
 
+  if (!isCurrentDownload()) return;
   link.target = "_blank";
   link.rel = "noopener";
   document.body.appendChild(link);
@@ -281,6 +293,8 @@ downloadBtn.addEventListener("click", async () => {
     return;
   }
 
+  const runId = ++downloadRunId;
+  const imageUrl = currentImage;
   downloadBtn.disabled = true;
   clearTimeout(downloadButtonResetTimeout);
   clearTimeout(downloadFallbackTimeout);
@@ -292,8 +306,8 @@ downloadBtn.addEventListener("click", async () => {
 
   const isEitaaEnv =
     !!(WB?.platform && WB.platform !== "unknown") &&
-    !currentImage.startsWith("data:image/") &&
-    !currentImage.startsWith("blob:");
+    !imageUrl.startsWith("data:image/") &&
+    !imageUrl.startsWith("blob:");
   let eitaaHandled = false;
   let fallbackUrl = "";
   let primaryError = "";
@@ -308,11 +322,12 @@ downloadBtn.addEventListener("click", async () => {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${sessionToken}`
           },
-          body: JSON.stringify({ image: currentImage })
+          body: JSON.stringify({ image: imageUrl })
         },
         DOWNLOAD_TIMEOUT_MS
       );
       const data = await readJson(response);
+      if (runId !== downloadRunId) return;
 
       if (!response.ok || data.status !== "success" || !data.url) {
         throw new Error(
@@ -341,6 +356,7 @@ downloadBtn.addEventListener("click", async () => {
             file_name: "zarnegar-image.jpg"
           },
           isDownloading => {
+            if (runId !== downloadRunId) return;
             clearTimeout(downloadFallbackTimeout);
             downloadFallback.hidden = isDownloading;
             showDownloadButtonStatus(
@@ -362,6 +378,7 @@ downloadBtn.addEventListener("click", async () => {
         eitaaHandled = true;
       }
     } catch (error) {
+      if (runId !== downloadRunId) return;
       primaryError = describeError(error);
       console.error("Eitaa download failed:", error);
     }
@@ -369,7 +386,8 @@ downloadBtn.addEventListener("click", async () => {
 
   if (!eitaaHandled) {
     try {
-      await browserDownload();
+      await browserDownload(imageUrl, runId);
+      if (runId !== downloadRunId) return;
       const joiner = /[.!?؟]$/.test(primaryError) ? " " : "؛ ";
       showDownloadButtonStatus(
         primaryError
@@ -378,6 +396,7 @@ downloadBtn.addEventListener("click", async () => {
       );
       App.haptic("success");
     } catch (error) {
+      if (runId !== downloadRunId) return;
       App.haptic("error");
       clearTimeout(downloadFallbackTimeout);
       if (fallbackUrl) {
@@ -412,6 +431,7 @@ generateBtn.addEventListener("click", async () => {
   const separator = hasPersianOrArabic ? "، " : ", ";
   const finalPrompt =
     `${prompt}${separator}${selectedStyles[styleSelect.value]}${separator}${selectedSizes[sizeSelect.value]}`;
+  const runId = ++generationRunId;
 
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
@@ -431,6 +451,7 @@ generateBtn.addEventListener("click", async () => {
     let response;
 
     for (let attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
+      if (runId !== generationRunId) return;
       if (navigator.onLine === false) {
         throw new Error("اتصال اینترنت قطع است؛ اتصال را بررسی کن و دوباره تلاش کن.");
       }
@@ -453,6 +474,7 @@ generateBtn.addEventListener("click", async () => {
           GENERATE_TIMEOUT_MS
         );
         data = await readJson(response);
+        if (runId !== generationRunId) return;
       } catch (error) {
         if (
           attempt < MAX_GENERATE_ATTEMPTS &&
@@ -483,6 +505,7 @@ generateBtn.addEventListener("click", async () => {
     if (!data || data.status !== "success" || !data.image) {
       throw new Error("ساخت تصویر ناموفق بود.");
     }
+    if (runId !== generationRunId) return;
 
     currentImage = data.image;
     if (typeof data.translatedPrompt === "string" && data.translatedPrompt.trim()) {
@@ -497,11 +520,12 @@ generateBtn.addEventListener("click", async () => {
     image.style.width = "100%";
     image.style.borderRadius = "12px";
     image.onload = () => {
+      if (runId !== generationRunId) return;
       downloadBtn.hidden = false;
       App.haptic("success");
-      saveSettings();
     };
     image.onerror = () => {
+      if (runId !== generationRunId) return;
       currentImage = "";
       downloadBtn.hidden = true;
       preview.textContent =
@@ -512,12 +536,15 @@ generateBtn.addEventListener("click", async () => {
     preview.appendChild(image);
     image.src = currentImage;
   } catch (error) {
+    if (runId !== generationRunId) return;
     preview.classList.remove("loading");
     preview.textContent = "خطا در ساخت تصویر: " + describeError(error);
     App.haptic("error");
   } finally {
-    generateBtn.disabled = false;
-    generateBtn.textContent = "✦ ساخت تصویر";
+    if (runId === generationRunId) {
+      generateBtn.disabled = false;
+      generateBtn.textContent = "✦ ساخت تصویر";
+    }
   }
 });
 
@@ -546,13 +573,10 @@ authenticateWithEitaa()
     console.error("Authentication failed:", error);
   });
 
-styleSelect.addEventListener("change", saveSettings);
-sizeSelect.addEventListener("change", saveSettings);
-restoreSettings();
-
-window.addEventListener("pageshow", () => {
-  promptInput.value = "";
-});
+window.addEventListener("pageshow", resetPageState);
+window.addEventListener("pagehide", resetPageState);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") promptInput.value = "";
+  if (document.visibilityState === "visible") resetPageState();
 });
+App.onResume(resetPageState);
+resetPageState();
