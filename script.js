@@ -11,8 +11,9 @@ const WORKER_URL = "https://snowy-lab-0796.gyf10320.workers.dev";
 const DOWNLOAD_BUTTON_LABEL = downloadBtn.textContent.trim();
 const SETTINGS_KEY = "bh_zarnegar_settings";
 const AUTH_TIMEOUT_MS = 30000;
-const GENERATE_TIMEOUT_MS = 120000;
-const DOWNLOAD_TIMEOUT_MS = 30000;
+const GENERATE_TIMEOUT_MS = 180000;
+const DOWNLOAD_TIMEOUT_MS = 45000;
+const MAX_GENERATE_ATTEMPTS = 2;
 
 const WB = window.Eitaa?.WebApp || null;
 const App = {
@@ -129,10 +130,18 @@ function describeError(error) {
 }
 
 function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
+  if (typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...options, signal: controller.signal })
     .finally(() => clearTimeout(timer));
+}
+
+function isRetryableGenerateResponse(response) {
+  return [429, 502, 503, 504].includes(response.status);
 }
 
 async function authenticateWithEitaa() {
@@ -216,22 +225,33 @@ async function browserDownload() {
     return;
   }
 
-  const imageResponse = await fetchWithTimeout(
-    currentImage,
-    {},
-    DOWNLOAD_TIMEOUT_MS
-  );
-  if (!imageResponse.ok) {
-    throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
+  try {
+    const imageResponse = await fetchWithTimeout(
+      currentImage,
+      { cache: "force-cache" },
+      DOWNLOAD_TIMEOUT_MS
+    );
+    if (!imageResponse.ok) {
+      throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
+    }
+
+    const imageBlob = await imageResponse.blob();
+    if (typeof URL.createObjectURL !== "function") {
+      link.href = currentImage;
+    } else {
+      const objectUrl = URL.createObjectURL(imageBlob);
+      link.href = objectUrl;
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+  } catch (error) {
+    link.href = currentImage;
   }
 
-  const imageBlob = await imageResponse.blob();
-  const objectUrl = URL.createObjectURL(imageBlob);
-  link.href = objectUrl;
+  link.target = "_blank";
+  link.rel = "noopener";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
 downloadBtn.addEventListener("click", async () => {
@@ -253,7 +273,10 @@ downloadBtn.addEventListener("click", async () => {
   downloadFallback.removeAttribute("href");
   App.haptic("light");
 
-  const isEitaaEnv = !!(WB?.platform && WB.platform !== "unknown");
+  const isEitaaEnv =
+    !!(WB?.platform && WB.platform !== "unknown") &&
+    !currentImage.startsWith("data:image/") &&
+    !currentImage.startsWith("blob:");
   let eitaaHandled = false;
   let fallbackUrl = "";
   let primaryError = "";
@@ -293,7 +316,7 @@ downloadBtn.addEventListener("click", async () => {
           showDownloadButtonStatus(
             "دانلود شروع نشد؟ لینک مستقیم را امتحان کنید."
           );
-        }, 10000);
+        }, 6000);
 
         WB.downloadFile(
           {
@@ -381,22 +404,61 @@ generateBtn.addEventListener("click", async () => {
   preview.textContent = "لطفاً منتظر بمانید...";
 
   try {
-    const response = await fetchWithTimeout(
-      `${WORKER_URL}/api/generate`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${sessionToken}`
-        },
-        body: JSON.stringify({ prompt: finalPrompt })
-      },
-      GENERATE_TIMEOUT_MS
-    );
-    const data = await readJson(response);
+    let data;
+    let response;
 
-    if (!response.ok || data.status !== "success" || !data.image) {
-      throw new Error(data.details || data.message || "ساخت تصویر ناموفق بود.");
+    for (let attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
+      if (navigator.onLine === false) {
+        throw new Error("اتصال اینترنت قطع است؛ اتصال را بررسی کن و دوباره تلاش کن.");
+      }
+
+      if (attempt > 1) {
+        preview.textContent = "اتصال ناپایدار بود؛ تلاش مجدد برای ساخت تصویر...";
+      }
+
+      try {
+        response = await fetchWithTimeout(
+          `${WORKER_URL}/api/generate`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${sessionToken}`
+            },
+            body: JSON.stringify({ prompt: finalPrompt })
+          },
+          GENERATE_TIMEOUT_MS
+        );
+        data = await readJson(response);
+      } catch (error) {
+        if (
+          attempt < MAX_GENERATE_ATTEMPTS &&
+          error instanceof TypeError
+        ) {
+          await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
+          continue;
+        }
+        throw error;
+      }
+
+      if (response.ok && data.status === "success" && data.image) {
+        break;
+      }
+
+      const errorMessage =
+        data.details || data.message || "ساخت تصویر ناموفق بود.";
+      if (
+        attempt < MAX_GENERATE_ATTEMPTS &&
+        isRetryableGenerateResponse(response)
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
+        continue;
+      }
+      throw new Error(errorMessage);
+    }
+
+    if (!data || data.status !== "success" || !data.image) {
+      throw new Error("ساخت تصویر ناموفق بود.");
     }
 
     currentImage = data.image;
@@ -404,15 +466,24 @@ generateBtn.addEventListener("click", async () => {
     preview.innerHTML = "";
 
     const image = document.createElement("img");
-    image.src = currentImage;
     image.alt = "تصویر ساخته‌شده با زرنگار";
     image.style.width = "100%";
     image.style.borderRadius = "12px";
+    image.onload = () => {
+      downloadBtn.hidden = false;
+      App.haptic("success");
+      saveSettings();
+    };
+    image.onerror = () => {
+      currentImage = "";
+      downloadBtn.hidden = true;
+      preview.textContent =
+        "تصویر ساخته شد اما فایل آن قابل بارگذاری نبود؛ لطفاً دوباره تلاش کن.";
+      App.haptic("error");
+    };
+    image.decoding = "async";
     preview.appendChild(image);
-
-    downloadBtn.hidden = false;
-    App.haptic("success");
-    saveSettings();
+    image.src = currentImage;
   } catch (error) {
     preview.classList.remove("loading");
     preview.textContent = "خطا در ساخت تصویر: " + describeError(error);
