@@ -67,11 +67,27 @@ const styles = {
   advertising: "professional advertising photography"
 };
 
+const persianStyles = {
+  realistic: "عکس واقع‌گرایانه با جزئیات طبیعی",
+  "3d": "تصویر سه‌بعدی باکیفیت",
+  cartoon: "تصویرسازی کارتونی",
+  fantasy: "هنر فانتزی جادویی",
+  anime: "سبک انیمه",
+  advertising: "عکاسی حرفه‌ای تبلیغاتی"
+};
+
 const sizes = {
   square: "square composition, 1:1",
   portrait: "portrait composition, 4:5",
   landscape: "wide landscape composition, 16:9",
   story: "vertical story composition, 9:16"
+};
+
+const persianSizes = {
+  square: "ترکیب‌بندی مربعی، نسبت تصویر 1:1",
+  portrait: "ترکیب‌بندی عمودی، نسبت تصویر 4:5",
+  landscape: "ترکیب‌بندی افقی عریض، نسبت تصویر 16:9",
+  story: "ترکیب‌بندی عمودی استوری، نسبت تصویر 9:16"
 };
 
 let currentImage = "";
@@ -389,8 +405,12 @@ generateBtn.addEventListener("click", async () => {
     return;
   }
 
+  const hasPersianOrArabic = /[\u0600-\u06ff]/i.test(prompt);
+  const selectedStyles = hasPersianOrArabic ? persianStyles : styles;
+  const selectedSizes = hasPersianOrArabic ? persianSizes : sizes;
+  const separator = hasPersianOrArabic ? "، " : ", ";
   const finalPrompt =
-    `${prompt}, ${styles[styleSelect.value]}, ${sizes[sizeSelect.value]}`;
+    `${prompt}${separator}${selectedStyles[styleSelect.value]}${separator}${selectedSizes[sizeSelect.value]}`;
 
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";

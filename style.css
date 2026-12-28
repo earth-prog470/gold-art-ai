@@ -168,6 +168,13 @@ textarea {
     resize: vertical;
 }
 
+.prompt-hint {
+    margin-top: 8px;
+    color: #999;
+    font-size: 12px;
+    line-height: 1.9;
+}
+
 textarea:focus, select:focus {
     border-color: #c99d45;
 }
