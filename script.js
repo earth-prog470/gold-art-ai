@@ -3,6 +3,8 @@ const promptInput = document.getElementById("prompt");
 const styleSelect = document.getElementById("style");
 const sizeSelect = document.getElementById("size");
 const preview = document.getElementById("preview");
+const translatedPromptDetails = document.getElementById("translatedPromptDetails");
+const translatedPromptText = document.getElementById("translatedPromptText");
 const downloadBtn = document.getElementById("downloadBtn");
 const downloadFallback = document.getElementById("downloadFallback");
 const backBtn = document.getElementById("backBtn");
@@ -95,12 +97,10 @@ let eitaaAuthenticated = false;
 let sessionToken = "";
 let downloadButtonResetTimeout;
 let downloadFallbackTimeout;
-let saveSettingsTimer;
 
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      prompt: promptInput.value.slice(0, 800),
       style: styleSelect.value,
       size: sizeSelect.value
     }));
@@ -108,21 +108,22 @@ function saveSettings() {
 }
 
 function restoreSettings() {
+  promptInput.value = "";
+
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return;
-
-    const saved = JSON.parse(raw);
-    if (typeof saved.prompt === "string") {
-      promptInput.value = saved.prompt.slice(0, 800);
-    }
-    if (saved.style && Object.prototype.hasOwnProperty.call(styles, saved.style)) {
-      styleSelect.value = saved.style;
-    }
-    if (saved.size && Object.prototype.hasOwnProperty.call(sizes, saved.size)) {
-      sizeSelect.value = saved.size;
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved.style && Object.prototype.hasOwnProperty.call(styles, saved.style)) {
+        styleSelect.value = saved.style;
+      }
+      if (saved.size && Object.prototype.hasOwnProperty.call(sizes, saved.size)) {
+        sizeSelect.value = saved.size;
+      }
     }
   } catch (error) {}
+
+  saveSettings();
 }
 
 async function readJson(response) {
@@ -415,6 +416,8 @@ generateBtn.addEventListener("click", async () => {
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
   downloadBtn.hidden = true;
+  translatedPromptDetails.hidden = true;
+  translatedPromptText.textContent = "";
   clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
@@ -482,6 +485,10 @@ generateBtn.addEventListener("click", async () => {
     }
 
     currentImage = data.image;
+    if (typeof data.translatedPrompt === "string" && data.translatedPrompt.trim()) {
+      translatedPromptText.textContent = data.translatedPrompt.trim();
+      translatedPromptDetails.hidden = false;
+    }
     preview.classList.remove("loading");
     preview.innerHTML = "";
 
@@ -539,10 +546,13 @@ authenticateWithEitaa()
     console.error("Authentication failed:", error);
   });
 
-promptInput.addEventListener("input", () => {
-  clearTimeout(saveSettingsTimer);
-  saveSettingsTimer = setTimeout(saveSettings, 400);
-});
 styleSelect.addEventListener("change", saveSettings);
 sizeSelect.addEventListener("change", saveSettings);
 restoreSettings();
+
+window.addEventListener("pageshow", () => {
+  promptInput.value = "";
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") promptInput.value = "";
+});

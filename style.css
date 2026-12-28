@@ -238,6 +238,31 @@ button:hover {
     border-radius: 10px;
 }
 
+.translated-prompt {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid #383838;
+    border-radius: 10px;
+    color: #bbb;
+    font-size: 12px;
+}
+
+.translated-prompt[hidden] {
+    display: none;
+}
+
+.translated-prompt summary {
+    color: #e2bd70;
+    cursor: pointer;
+}
+
+.translated-prompt p {
+    margin-top: 10px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
 footer {
     text-align: center;
     padding: 25px;
