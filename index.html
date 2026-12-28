@@ -4,45 +4,80 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+
+    <meta name="theme-color" content="#090909">
     <title>زرنگار | هوش مصنوعی ساخت تصویر</title>
+
+    <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <header class="header">
         <div class="header-brand">
-            <button id="backBtn" class="back-button" type="button">← بازگشت</button>
+            <button id="backBtn" class="back-button" type="button">
+                ← بازگشت
+            </button>
+
             <div class="logo">✦ زرنگار</div>
         </div>
+
         <span class="tagline">هنر، با قدرت هوش مصنوعی</span>
     </header>
 
     <section id="userProfile" class="user-profile" hidden>
-    <div class="user-info">
-        <div class="user-avatar">✦</div>
-        <div class="user-details">
-            <strong id="userName">کاربر زرنگار</strong>
-            <span>شناسه ایتا: <bdi id="userId"></bdi></span>
-            <span class="user-status">● وارد شده</span>
+        <div class="user-info">
+            <div class="user-avatar">✦</div>
+
+            <div class="user-details">
+                <strong id="userName">کاربر زرنگار</strong>
+
+                <span>
+                    شناسه ایتا:
+                    <bdi id="userId"></bdi>
+                </span>
+
+                <span class="user-status">● وارد شده</span>
+            </div>
         </div>
-    </div>
-</section>
+    </section>
 
     <main class="container">
+
         <section class="hero">
             <span class="eyebrow">✦ AI IMAGE GENERATOR</span>
+
             <h1>تصویر رؤیایی خودت رو بساز</h1>
-            <p>ایده‌ات رو بنویس و اجازه بده هوش مصنوعی بهش جان بده.</p>
+
+            <p>
+                ایده‌ات رو بنویس و اجازه بده هوش مصنوعی بهش جان بده.
+            </p>
         </section>
 
         <section class="generator">
+
             <label for="prompt">توصیف تصویر</label>
-           <textarea id="prompt" name="zarnegar-prompt" maxlength="800" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="مثلاً: یک شیر باشکوه با تاج طلایی، نشسته روی تخت سنگی در تالاری مجلل، نور گرم از پنجره‌های بلند، نمای نزدیک و جزئیات واقع‌گرایانه..." data-form-type="other"></textarea>
-            <p class="prompt-hint">برای نتیجه دقیق‌تر، سوژه، کاری که انجام می‌دهد، محیط و نور را مشخص کن. جزئیات مهم را واضح بنویس و از چند درخواست نامرتبط در یک متن پرهیز کن.</p>
+
+            <textarea
+                id="prompt"
+                name="zarnegar-prompt"
+                maxlength="800"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                data-form-type="other"
+                placeholder="مثلاً: یک شیر باشکوه با تاج طلایی، نشسته روی تخت سنگی در تالاری مجلل..."
+            ></textarea>
+
+            <p class="prompt-hint">
+                برای نتیجه بهتر، سوژه، محیط، نور و جزئیات تصویر را واضح توصیف کن.
+            </p>
 
             <label for="style">سبک تصویر</label>
-            <select id="style">
+
+            <select id="style" name="style">
                 <option value="realistic">واقع‌گرایانه</option>
                 <option value="3d">سه‌بعدی</option>
                 <option value="cartoon">کارتونی</option>
@@ -52,30 +87,50 @@
             </select>
 
             <label for="size">اندازه تصویر</label>
-            <select id="size">
+
+            <select id="size" name="size">
                 <option value="square">مربعی (۱:۱)</option>
                 <option value="portrait">عمودی (۴:۵)</option>
                 <option value="landscape">افقی (۱۶:۹)</option>
                 <option value="story">استوری (۹:۱۶)</option>
             </select>
 
-            <button id="generateBtn">✦ ساخت تصویر</button>
+            <button id="generateBtn" type="button">
+                ✦ ساخت تصویر
+            </button>
 
-            <div class="preview" id="preview" aria-live="polite">
-    <span>تصویر ساخته‌شده اینجا نمایش داده می‌شود</span>
-</div>
+            <div
+                class="preview"
+                id="preview"
+                aria-live="polite"
+            >
+                <span>تصویر ساخته‌شده اینجا نمایش داده می‌شود</span>
+            </div>
 
-            <details id="translatedPromptDetails" class="translated-prompt" hidden>
+            <details
+                id="translatedPromptDetails"
+                class="translated-prompt"
+                hidden
+            >
                 <summary>متنی که تصویرساز دریافت کرد</summary>
+
                 <p id="translatedPromptText" dir="ltr"></p>
             </details>
 
-<button id="downloadBtn" hidden>
-    ↓ دانلود تصویر
-</button>
-<a id="downloadFallback" class="download-fallback" target="_blank" rel="noopener" hidden>
-    دانلود مستقیم تصویر
-</a>
+            <button id="downloadBtn" type="button" hidden>
+                ↓ دانلود تصویر
+            </button>
+
+            <a
+                id="downloadFallback"
+                class="download-fallback"
+                target="_blank"
+                rel="noopener"
+                hidden
+            >
+                دانلود مستقیم تصویر
+            </a>
+
         </section>
     </main>
 
@@ -84,5 +139,6 @@
     </footer>
 
     <script src="script.js"></script>
+
 </body>
 </html>
