@@ -186,31 +186,42 @@ function resetDownloadButton() {
 }
 
 function resetPageState() {
+  // لغو عملیات قبلی تا نتیجهٔ درخواست قدیمی دوباره نمایش داده نشود.
   generationRunId++;
   downloadRunId++;
   clearTimeout(downloadFallbackTimeout);
+  clearTimeout(downloadButtonResetTimeout);
 
+  // پاک‌کردن فرم و جلوگیری از بازیابی متن قبلی توسط مرورگر.
   promptInput.value = "";
+  promptInput.defaultValue = "";
+  promptInput.removeAttribute("value");
+  promptInput.setAttribute("autocomplete", "off");
+
   styleSelect.selectedIndex = 0;
   sizeSelect.selectedIndex = 0;
-  currentImage = "";
 
+  currentImage = "";
   preview.classList.remove("loading");
   preview.textContent = "تصویر ساخته‌شده اینجا نمایش داده می‌شود";
+
   translatedPromptDetails.open = false;
   translatedPromptDetails.hidden = true;
   translatedPromptText.textContent = "";
 
   generateBtn.disabled = !eitaaAuthenticated;
   generateBtn.textContent = "✦ ساخت تصویر";
+
   downloadBtn.disabled = false;
   downloadBtn.hidden = true;
   resetDownloadButton();
+
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
 
   try {
     localStorage.removeItem("bh_zarnegar_settings");
+    sessionStorage.removeItem("bh_zarnegar_settings");
   } catch (error) {}
 }
 
@@ -227,6 +238,7 @@ function eitaaSupportsDownload(eitaa) {
   const [major, minor = 0] = String(eitaa.version || "")
     .split(".")
     .map(Number);
+
   return (
     Number.isFinite(major) &&
     Number.isFinite(minor) &&
@@ -237,6 +249,7 @@ function eitaaSupportsDownload(eitaa) {
 async function browserDownload(imageUrl, runId) {
   const link = document.createElement("a");
   link.download = "zarnegar-image.jpg";
+
   const isCurrentDownload = () => runId === downloadRunId;
 
   if (
@@ -256,13 +269,17 @@ async function browserDownload(imageUrl, runId) {
       { cache: "force-cache" },
       DOWNLOAD_TIMEOUT_MS
     );
+
     if (!isCurrentDownload()) return;
+
     if (!imageResponse.ok) {
       throw new Error(`دریافت تصویر ناموفق بود (${imageResponse.status}).`);
     }
 
     const imageBlob = await imageResponse.blob();
+
     if (!isCurrentDownload()) return;
+
     if (typeof URL.createObjectURL !== "function") {
       link.href = imageUrl;
     } else {
@@ -276,6 +293,7 @@ async function browserDownload(imageUrl, runId) {
   }
 
   if (!isCurrentDownload()) return;
+
   link.target = "_blank";
   link.rel = "noopener";
   document.body.appendChild(link);
@@ -288,6 +306,7 @@ downloadBtn.addEventListener("click", async () => {
     showDownloadButtonStatus("ابتدا وارد ایتا شوید.");
     return;
   }
+
   if (!currentImage) {
     showDownloadButtonStatus("تصویری برای دانلود وجود ندارد.");
     return;
@@ -295,19 +314,24 @@ downloadBtn.addEventListener("click", async () => {
 
   const runId = ++downloadRunId;
   const imageUrl = currentImage;
+
   downloadBtn.disabled = true;
   clearTimeout(downloadButtonResetTimeout);
   clearTimeout(downloadFallbackTimeout);
+
   downloadBtn.textContent = "در حال آماده‌سازی دانلود...";
   downloadBtn.title = "";
+
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
+
   App.haptic("light");
 
   const isEitaaEnv =
     !!(WB?.platform && WB.platform !== "unknown") &&
     !imageUrl.startsWith("data:image/") &&
     !imageUrl.startsWith("blob:");
+
   let eitaaHandled = false;
   let fallbackUrl = "";
   let primaryError = "";
@@ -326,7 +350,9 @@ downloadBtn.addEventListener("click", async () => {
         },
         DOWNLOAD_TIMEOUT_MS
       );
+
       const data = await readJson(response);
+
       if (runId !== downloadRunId) return;
 
       if (!response.ok || data.status !== "success" || !data.url) {
@@ -334,6 +360,7 @@ downloadBtn.addEventListener("click", async () => {
           data.error || data.details || "آماده‌سازی فایل دانلود ناموفق بود."
         );
       }
+
       if (new URL(data.url).protocol !== "https:") {
         throw new Error("آدرس فایل دانلود باید HTTPS باشد.");
       }
@@ -343,6 +370,7 @@ downloadBtn.addEventListener("click", async () => {
 
       if (eitaaSupportsDownload(WB)) {
         showDownloadButtonStatus("درخواست دانلود به ایتا ارسال شد.");
+
         downloadFallbackTimeout = setTimeout(() => {
           downloadFallback.hidden = false;
           showDownloadButtonStatus(
@@ -357,8 +385,10 @@ downloadBtn.addEventListener("click", async () => {
           },
           isDownloading => {
             if (runId !== downloadRunId) return;
+
             clearTimeout(downloadFallbackTimeout);
             downloadFallback.hidden = isDownloading;
+
             showDownloadButtonStatus(
               isDownloading
                 ? "دانلود در ایتا شروع شد."
@@ -366,19 +396,26 @@ downloadBtn.addEventListener("click", async () => {
             );
           }
         );
+
         App.haptic("success");
         eitaaHandled = true;
       } else {
-        if (typeof WB.openLink === "function") WB.openLink(fallbackUrl);
+        if (typeof WB.openLink === "function") {
+          WB.openLink(fallbackUrl);
+        }
+
         downloadFallback.hidden = false;
+
         showDownloadButtonStatus(
           "این نسخهٔ ایتا از دانلود مستقیم پشتیبانی نمی‌کند؛ لینک مستقیم برای تو باز شد."
         );
+
         App.haptic("success");
         eitaaHandled = true;
       }
     } catch (error) {
       if (runId !== downloadRunId) return;
+
       primaryError = describeError(error);
       console.error("Eitaa download failed:", error);
     }
@@ -387,24 +424,32 @@ downloadBtn.addEventListener("click", async () => {
   if (!eitaaHandled) {
     try {
       await browserDownload(imageUrl, runId);
+
       if (runId !== downloadRunId) return;
+
       const joiner = /[.!?؟]$/.test(primaryError) ? " " : "؛ ";
+
       showDownloadButtonStatus(
         primaryError
           ? `${primaryError}${joiner}دانلود با مرورگر انجام شد.`
           : "درخواست دانلود ارسال شد."
       );
+
       App.haptic("success");
     } catch (error) {
       if (runId !== downloadRunId) return;
+
       App.haptic("error");
       clearTimeout(downloadFallbackTimeout);
+
       if (fallbackUrl) {
         downloadFallback.href = fallbackUrl;
         downloadFallback.hidden = false;
       }
+
       const message = describeError(error);
       const detail = primaryError ? `${primaryError} | ${message}` : message;
+
       showDownloadButtonStatus(`خطا در دانلود: ${message}`, detail);
       console.error("Image download failed:", error);
     }
@@ -420,6 +465,7 @@ generateBtn.addEventListener("click", async () => {
   }
 
   const prompt = promptInput.value.trim();
+
   if (!prompt) {
     preview.textContent = "لطفاً توضیح تصویر را وارد کن.";
     return;
@@ -429,19 +475,25 @@ generateBtn.addEventListener("click", async () => {
   const selectedStyles = hasPersianOrArabic ? persianStyles : styles;
   const selectedSizes = hasPersianOrArabic ? persianSizes : sizes;
   const separator = hasPersianOrArabic ? "، " : ", ";
+
   const finalPrompt =
     `${prompt}${separator}${selectedStyles[styleSelect.value]}${separator}${selectedSizes[sizeSelect.value]}`;
+
   const runId = ++generationRunId;
 
   generateBtn.disabled = true;
   generateBtn.textContent = "در حال ساخت تصویر...";
+
   downloadBtn.hidden = true;
   translatedPromptDetails.hidden = true;
   translatedPromptText.textContent = "";
+
   clearTimeout(downloadFallbackTimeout);
   downloadFallback.hidden = true;
   downloadFallback.removeAttribute("href");
+
   resetDownloadButton();
+
   currentImage = "";
   preview.classList.add("loading");
   preview.textContent = "لطفاً منتظر بمانید...";
@@ -452,6 +504,7 @@ generateBtn.addEventListener("click", async () => {
 
     for (let attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
       if (runId !== generationRunId) return;
+
       if (navigator.onLine === false) {
         throw new Error("اتصال اینترنت قطع است؛ اتصال را بررسی کن و دوباره تلاش کن.");
       }
@@ -473,7 +526,9 @@ generateBtn.addEventListener("click", async () => {
           },
           GENERATE_TIMEOUT_MS
         );
+
         data = await readJson(response);
+
         if (runId !== generationRunId) return;
       } catch (error) {
         if (
@@ -483,6 +538,7 @@ generateBtn.addEventListener("click", async () => {
           await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
           continue;
         }
+
         throw error;
       }
 
@@ -492,6 +548,7 @@ generateBtn.addEventListener("click", async () => {
 
       const errorMessage =
         data.details || data.message || "ساخت تصویر ناموفق بود.";
+
       if (
         attempt < MAX_GENERATE_ATTEMPTS &&
         isRetryableGenerateResponse(response)
@@ -499,19 +556,26 @@ generateBtn.addEventListener("click", async () => {
         await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
         continue;
       }
+
       throw new Error(errorMessage);
     }
 
     if (!data || data.status !== "success" || !data.image) {
       throw new Error("ساخت تصویر ناموفق بود.");
     }
+
     if (runId !== generationRunId) return;
 
     currentImage = data.image;
-    if (typeof data.translatedPrompt === "string" && data.translatedPrompt.trim()) {
+
+    if (
+      typeof data.translatedPrompt === "string" &&
+      data.translatedPrompt.trim()
+    ) {
       translatedPromptText.textContent = data.translatedPrompt.trim();
       translatedPromptDetails.hidden = false;
     }
+
     preview.classList.remove("loading");
     preview.innerHTML = "";
 
@@ -519,24 +583,32 @@ generateBtn.addEventListener("click", async () => {
     image.alt = "تصویر ساخته‌شده با زرنگار";
     image.style.width = "100%";
     image.style.borderRadius = "12px";
+
     image.onload = () => {
       if (runId !== generationRunId) return;
+
       downloadBtn.hidden = false;
       App.haptic("success");
     };
+
     image.onerror = () => {
       if (runId !== generationRunId) return;
+
       currentImage = "";
       downloadBtn.hidden = true;
+
       preview.textContent =
         "تصویر ساخته شد اما فایل آن قابل بارگذاری نبود؛ لطفاً دوباره تلاش کن.";
+
       App.haptic("error");
     };
+
     image.decoding = "async";
     preview.appendChild(image);
     image.src = currentImage;
   } catch (error) {
     if (runId !== generationRunId) return;
+
     preview.classList.remove("loading");
     preview.textContent = "خطا در ساخت تصویر: " + describeError(error);
     App.haptic("error");
@@ -553,6 +625,7 @@ function goBack() {
     WB.close();
     return;
   }
+
   window.history.back();
 }
 
@@ -561,6 +634,7 @@ App.onBack(goBack);
 App.showBack(true);
 
 generateBtn.disabled = true;
+
 authenticateWithEitaa()
   .then(() => {
     generateBtn.disabled = false;
@@ -569,14 +643,30 @@ authenticateWithEitaa()
     eitaaAuthenticated = false;
     sessionToken = "";
     generateBtn.disabled = true;
-    preview.textContent = "ورود به زرنگار ناموفق بود: " + describeError(error);
+
+    preview.textContent =
+      "ورود به زرنگار ناموفق بود: " + describeError(error);
+
     console.error("Authentication failed:", error);
   });
 
-window.addEventListener("pageshow", resetPageState);
-window.addEventListener("pagehide", resetPageState);
+function resetWhenAppOpens() {
+  // پس از بازیابی احتمالی فرم توسط مرورگر، مقادیر را پاک می‌کنیم.
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(resetPageState);
+  } else {
+    setTimeout(resetPageState, 0);
+  }
+}
+
+window.addEventListener("pageshow", resetWhenAppOpens);
+
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resetPageState();
+  if (document.visibilityState === "visible") {
+    resetWhenAppOpens();
+  }
 });
-App.onResume(resetPageState);
+
+App.onResume(resetWhenAppOpens);
+
 resetPageState();
